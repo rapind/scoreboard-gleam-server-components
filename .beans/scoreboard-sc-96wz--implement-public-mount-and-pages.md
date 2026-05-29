@@ -64,6 +64,7 @@ Use Birdie snapshots for rendered page HTML where the markup shape is the behavi
 
 ## References
 
+- `docs/lustre-server-components-for-agents.md`
 - `docs/adr/0007-use-current-page-models-inside-mount-runtimes.md`
 - `docs/adr/0008-keep-mount-component-model-update-view-together.md`
 - `docs/adr/0009-use-server-tea-for-mount-ui.md`

@@ -57,6 +57,7 @@ Every bean that touches transport, WebSocket tests, FFI, or client-server bounda
 ## Primary references
 
 - `CONTEXT.md`
+- `docs/lustre-server-components-for-agents.md`
 - `docs/adr/0001-use-lustre-server-components-per-mount.md`
 - `docs/adr/0002-keep-route-models-server-only.md`
 - `docs/adr/0006-use-server-side-pubsub-for-live-public-updates.md`

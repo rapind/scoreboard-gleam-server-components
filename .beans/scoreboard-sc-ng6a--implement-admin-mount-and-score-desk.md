@@ -62,6 +62,7 @@ Use Birdie snapshots for stable admin score-desk HTML. Assert mutation results a
 
 ## References
 
+- `docs/lustre-server-components-for-agents.md`
 - `docs/adr/0005-handle-admin-mutations-inside-the-admin-server-component.md`
 - `docs/adr/0012-use-lustre-effects-for-server-side-work.md`
 - `docs/adr/0008-keep-mount-component-model-update-view-together.md`

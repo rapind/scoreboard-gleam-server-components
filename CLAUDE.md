@@ -1,5 +1,7 @@
 Use idiomatic Gleam. See docs/idiomatic-gleam-reference.md.
 
+For Lustre server component work, read docs/lustre-server-components-for-agents.md before editing. Follow Lustre's public server component APIs instead of inventing local transport, component, or protocol patterns.
+
 You are responsible for implementing plans you are handed.
 
 Before starting a bean:

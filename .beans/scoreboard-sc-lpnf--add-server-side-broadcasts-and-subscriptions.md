@@ -67,6 +67,7 @@ Add integration or smoke coverage for `server_component.select` delivery if prac
 
 ## References
 
+- `docs/lustre-server-components-for-agents.md`
 - `docs/adr/0006-use-server-side-pubsub-for-live-public-updates.md`
 - `docs/adr/0012-use-lustre-effects-for-server-side-work.md`
 - Lustre publish-subscribe example: https://github.com/lustre-labs/lustre/tree/main/examples/06-server-components/05-publish-subscribe
