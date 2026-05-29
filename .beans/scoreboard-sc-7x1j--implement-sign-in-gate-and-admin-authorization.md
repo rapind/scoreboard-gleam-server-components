@@ -8,7 +8,6 @@ created_at: 2026-05-29T08:30:51Z
 updated_at: 2026-05-29T08:30:51Z
 parent: scoreboard-sc-uw0g
 blocked_by:
-    - scoreboard-sc-vlng
     - scoreboard-sc-a69u
 ---
 

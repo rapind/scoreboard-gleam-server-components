@@ -7,8 +7,6 @@ priority: high
 created_at: 2026-05-29T08:30:25Z
 updated_at: 2026-05-29T08:30:25Z
 parent: scoreboard-sc-uw0g
-blocked_by:
-    - scoreboard-sc-vlng
 ---
 
 ## Goal
