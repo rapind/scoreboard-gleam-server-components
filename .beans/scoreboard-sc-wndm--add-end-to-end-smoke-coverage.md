@@ -1,0 +1,42 @@
+---
+# scoreboard-sc-wndm
+title: Add end-to-end smoke coverage
+status: todo
+type: task
+priority: normal
+created_at: 2026-05-29T08:31:36Z
+updated_at: 2026-05-29T08:31:36Z
+parent: scoreboard-sc-uw0g
+blocked_by:
+    - scoreboard-sc-lpnf
+    - scoreboard-sc-xed8
+---
+
+## Goal
+
+Add smoke coverage that proves the server-component baseline works end to end and stays aligned with the documented architecture.
+
+## Scope
+
+- Add server tests and/or Node smoke scripts for direct public page loads.
+- Cover unauthenticated Admin redirect and authenticated Admin access.
+- Cover at least one admin mutation causing another open public runtime to update.
+- Cover same-Mount navigation through the `path` attribute if feasible in a smoke test.
+- Add architecture guard checks for removed protocol concepts.
+- Keep tests focused on the baseline behavior, not generated framework internals.
+
+## Acceptance criteria
+
+- [ ] Public games, game detail, standings, and team routes have smoke coverage.
+- [ ] Admin auth boundary has smoke coverage.
+- [ ] Admin score update or game creation produces a visible update in a subscribed public runtime.
+- [ ] Same-Mount navigation avoids full reload and updates server-rendered content.
+- [ ] Guard check fails if `ToServer`, `ToClient`, generated protocol, codec, or client TEA returns.
+- [ ] `gleam format` and `gleam check` pass for all targets.
+- [ ] Test command(s) are documented in README or a bean note.
+
+## References
+
+- `../scoreboard/server/test/*` as test-behavior references only.
+- `CONTEXT.md`
+- `docs/adr/0006-use-server-side-pubsub-for-live-public-updates.md`

@@ -1,0 +1,51 @@
+---
+# scoreboard-sc-lpnf
+title: Add server-side broadcasts and subscriptions
+status: todo
+type: task
+priority: high
+created_at: 2026-05-29T08:31:16Z
+updated_at: 2026-05-29T08:31:16Z
+parent: scoreboard-sc-uw0g
+blocked_by:
+    - scoreboard-sc-96wz
+    - scoreboard-sc-ng6a
+---
+
+## Goal
+
+Add the server-only live-update contract and server-side pubsub path for game changes.
+
+## Scope
+
+- Add server-only `Broadcast` and `BroadcastSubscription` types.
+- Broadcast constructors:
+  - `GameUpdated(game: LiveGame)`
+  - `GameCreated(game: LiveGame)`
+- Subscription constructors should stay small:
+  - exact game id
+  - team involvement
+  - finalized games
+  - all games
+- Define `LiveGame` as the canonical server-only payload carried by game broadcasts.
+- Use Lustre `server_component.select` and the publish-subscribe example shape rather than a custom client protocol.
+- Page modules expose subscriptions with a plain page-level function.
+- Mount components subscribe based on the current page and route broadcasts to the current page's `handle_broadcast`.
+- Admin mutations publish broadcasts only after committed data changes.
+
+## Acceptance criteria
+
+- [ ] Broadcast payloads are server-only and never exposed as client protocol messages.
+- [ ] Public games list receives all game updates/creates.
+- [ ] Public game detail receives updates for its game.
+- [ ] Public team page receives updates/creates involving that team.
+- [ ] Public standings derives from finalized game updates, with no separate `StandingsUpdated` event.
+- [ ] Admin games page receives relevant game updates/creates.
+- [ ] Duplicate/self broadcasts are harmless because payloads are state replacement, not deltas.
+- [ ] `gleam check` passes in `server`.
+
+## References
+
+- `docs/adr/0006-use-server-side-pubsub-for-live-public-updates.md`
+- `docs/adr/0012-use-lustre-effects-for-server-side-work.md`
+- Lustre publish-subscribe example: https://github.com/lustre-labs/lustre/tree/main/examples/06-server-components/05-publish-subscribe
