@@ -54,6 +54,8 @@ Use red/green tracer bullets route by route. Cover:
 
 Tests should exercise public page or Mount interfaces, not private helpers.
 
+Use Birdie snapshots for rendered page HTML where the markup shape is the behavior under review. Keep data-loading assertions direct when direct values are clearer.
+
 ## References
 
 - `docs/adr/0007-use-current-page-models-inside-mount-runtimes.md`

@@ -62,6 +62,8 @@ Completed: `scoreboard-sc-vlng` Create server shell and context
 
 Every child bean should add behavior-focused test coverage where practical. Prefer red/green tracer bullets: write one failing test for one behavior, implement the smallest code that passes, then repeat. Do not write broad imagined test suites before implementation.
 
+Use Birdie snapshot tests when output shape is the behavior under review, such as rendered HTML, generated text, or stable route/debug output. Do not snapshot behavior that is better asserted with direct values. Use `gleam run -m birdie accept` when new snapshots have been reviewed and should be accepted without stepping through each one interactively.
+
 When red/green is not reasonable, explain why in the bean summary and add the strongest practical verification instead. Examples: scaffolding-only work, generated-code refreshes, or browser behavior that needs a later smoke test harness.
 
 ## Handoff notes for Claude

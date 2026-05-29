@@ -15,6 +15,7 @@ During implementation:
 - Add behavior-focused test coverage for the active bean where practical.
 - Prefer red/green tracer bullets: one failing behavior test, minimal code to pass, then repeat.
 - If red/green is not reasonable for a task, explain why in the summary and add the strongest practical verification instead.
+- Use Birdie snapshot tests when output shape is the behavior under review, such as rendered HTML, generated text, or stable route/debug output. Do not snapshot behavior that is better asserted with direct values. Use `gleam run -m birdie accept` when new snapshots have been reviewed and should be accepted without stepping through each one interactively.
 - Do not recreate `ToServer`, `ToClient`, codecs, generated protocols, client TEA, or app-owned WebSocket protocols.
 - Follow the documented target split: server owns route models, pages, broadcasts, page data, and page views; client is a Modem navigation helper only; shared stays unused unless a real cross-target need appears.
 

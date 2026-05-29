@@ -54,6 +54,8 @@ Use red/green tests for admin mutations. Cover:
 
 Tests should exercise the page or Mount update boundary where possible. Database assertions are acceptable for mutation persistence because SQLite is the real boundary.
 
+Use Birdie snapshots for stable admin score-desk HTML. Assert mutation results and database persistence directly.
+
 ## References
 
 - `docs/adr/0005-handle-admin-mutations-inside-the-admin-server-component.md`

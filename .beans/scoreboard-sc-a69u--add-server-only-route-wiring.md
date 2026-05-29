@@ -42,6 +42,8 @@ Use red/green tests for route parsing before implementation. Cover:
 - percent-decoded dynamic segments are handled where routes need them
 - client target has no route model import
 
+Use direct assertions for typed route values. Add Birdie snapshots only if the task introduces stable route debug/rendered output where the shape matters.
+
 ## References
 
 - `docs/adr/0002-keep-route-models-server-only.md`

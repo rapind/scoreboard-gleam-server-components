@@ -48,6 +48,8 @@ This bean closes gaps left by earlier beans. It should add end-to-end smoke cove
 
 Use red/green where possible for missing smoke behaviors. If an earlier bean already added reliable coverage for a behavior, keep this bean focused on wiring those checks into a repeatable command.
 
+Use Birdie snapshots for stable rendered HTML or command output that is useful to review as a whole. Do not snapshot dynamic runtime values unless they are normalized first.
+
 ## References
 
 - `../scoreboard/server/test/*` as test-behavior references only.

@@ -46,6 +46,8 @@ Use red/green tests around the HTTP/auth boundary. Cover:
 
 Tests should verify observable HTTP/auth behavior rather than private cookie parsing details unless a helper is intentionally public.
 
+Use Birdie snapshots only for stable sign-in HTML. Assert redirects, cookies, and authorization results directly.
+
 ## References
 
 - `docs/adr/0004-keep-sign-in-outside-authorized-admin-mount.md`
