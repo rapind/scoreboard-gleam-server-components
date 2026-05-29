@@ -23,6 +23,7 @@ During implementation:
 
 Before summarizing a bean:
 
+- Do a skeptical full-diff self-review before reporting done. Read changed production code and tests as if reviewing someone else's PR, then fix issues you find.
 - Run `gleam format` where code changed.
 - Run `gleam check` in the relevant target.
 - Run `glinter` as the last task step.
@@ -31,6 +32,8 @@ Before summarizing a bean:
 - Self-review the changed code against docs/idiomatic-gleam-reference.md.
 
 `glinter` failures are acceptable only when intentional and explicitly named with file, rule, and reason. Inline glinter ignore annotations may be used sparingly, must include a justification, and must not be used to hide temporary failures such as unused functions waiting for future callers.
+
+When summarizing or responding to review feedback, put product, architecture, correctness, and test-coverage issues ahead of linting. Lint still must pass before a bean is accepted, but do not let lint details obscure functional blockers.
 
 After finishing one bean, summarize what changed and what was verified, then stop for Dave's review. Do not start the next bean until Dave accepts the current one.
 
