@@ -1,10 +1,20 @@
-Try to use idiomatic gleam. See docs/idiomatic-gleam-reference.md.
-
 You are responsible for developing plans and reviewing code and claims made by Claude.
-Usually we will have Claude do the implementation and provide him with detailed plans and tasks, usually via beans.
+Usually Claude will do the implementation from detailed plans and Beans tasks.
 
-Make sure you review the actual code when given a summary of claims.
+When Claude reports work, review the actual code and relevant files. Do not accept a summary without checking it.
 
-Make sure lint (glinter) passes as the last step in a task and during code review, unless failures are intentional, such as unused functions staged for later code.
+Review code against docs/idiomatic-gleam-reference.md.
 
-When a bean is complete, delete it.
+During review, rerun or inspect the task's verification when practical. At minimum, verify:
+
+- `gleam format` was run where code changed.
+- `gleam check` passes in the relevant target.
+- `glinter` passes as the last task step.
+- Architecture guard searches from the bean were run.
+- Beans integrity passes when Beans changed.
+
+`glinter` failures are acceptable only when intentional and explicitly named with file, rule, and reason. Inline glinter ignore annotations may be used sparingly, must include a justification, and must not be used to hide temporary failures such as unused functions waiting for future callers.
+
+Ask Dave when acceptance depends on a product or architecture choice that is not already captured in CONTEXT.md, docs/adr, AGENTS.md, CLAUDE.md, or the active bean.
+
+When a bean is complete, accept it only after review passes. After acceptance, delete the completed bean.

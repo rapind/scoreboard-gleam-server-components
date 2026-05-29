@@ -1,9 +1,31 @@
-Try to use idiomatic gleam. See docs/idiomatic-gleam-reference.md.
+Use idiomatic Gleam. See docs/idiomatic-gleam-reference.md.
 
-You are responsible for reviewing and implementing plans that you are handed.
+You are responsible for implementing plans you are handed.
 
-Make sure you ask necessary clarifying questions about a plan before starting.
+Before starting a bean:
 
-Make sure lint (glinter) passes as the last step in a task and during code review, unless failures are intentional, such as unused functions staged for later code.
+- Read the epic bean and the specific child bean.
+- Read referenced docs and ADRs.
+- Ask necessary clarifying questions before editing.
+- State which bean you are starting and the intended work.
 
-Make sure you self-review your code before summarizing it for user review.
+During implementation:
+
+- Keep changes scoped to the active bean.
+- Do not recreate `ToServer`, `ToClient`, codecs, generated protocols, client TEA, or app-owned WebSocket protocols.
+- Follow the documented target split: server owns route models, pages, broadcasts, page data, and page views; client is a Modem navigation helper only; shared stays unused unless a real cross-target need appears.
+
+Before summarizing a bean:
+
+- Run `gleam format` where code changed.
+- Run `gleam check` in the relevant target.
+- Run `glinter` as the last task step.
+- Run any architecture guard command listed in the bean.
+- Run `beans check` when Beans changed.
+- Self-review the changed code against docs/idiomatic-gleam-reference.md.
+
+`glinter` failures are acceptable only when intentional and explicitly named with file, rule, and reason. Inline glinter ignore annotations may be used sparingly, must include a justification, and must not be used to hide temporary failures such as unused functions waiting for future callers.
+
+After finishing one bean, summarize what changed and what was verified, then stop for Dave's review. Do not start the next bean until Dave accepts the current one.
+
+When Dave accepts a bean, delete the completed bean.
