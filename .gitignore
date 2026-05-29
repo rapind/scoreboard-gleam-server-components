@@ -1,0 +1,25 @@
+build/
+tmp/
+node_modules/
+.env
+.env.*
+*.log
+
+# Per-package build + manifest output
+client/build/
+client/node_modules/
+server/build/
+server/node_modules/
+shared/build/
+shared/node_modules/
+
+# Runtime database files. Keep migrations and seeds checked in.
+server/db/*.db
+server/db/*.db-shm
+server/db/*.db-wal
+
+erl_crash.dump
+*.bak
+.idea/
+.vscode/
+.DS_Store
