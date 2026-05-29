@@ -1,7 +1,8 @@
 -module(ws_client_ffi).
 
--export([connect_and_read/4]).
+-export([connect_and_read/4, connect/3, read_some/2, close/1]).
 
+%% Legacy single-shot helper
 connect_and_read(Host, Port, Path, MaxFrames) ->
     HostStr = binary_to_list(Host),
     PathStr = binary_to_list(Path),
@@ -33,6 +34,51 @@ connect_and_read(Host, Port, Path, MaxFrames) ->
         {error, Reason} ->
             {error, atom_to_binary(Reason, utf8)}
     end.
+
+%% Two-phase helpers for publish-then-read scenarios.
+%% connect/3: open WS, upgrade, return socket on 101.
+%% read_some/2: read up to N text frames from an open socket.
+%% close/1: close the socket.
+connect(Host, Port, Path) ->
+    HostStr = binary_to_list(Host),
+    PathStr = binary_to_list(Path),
+    Key = base64:encode(crypto:strong_rand_bytes(16)),
+    Upgrade = [
+        "GET /lustre/ws/public?path=", PathStr, " HTTP/1.1\r\n",
+        "Host: ", HostStr, ":", integer_to_list(Port), "\r\n",
+        "Upgrade: websocket\r\n",
+        "Connection: Upgrade\r\n",
+        "Sec-WebSocket-Key: ", binary_to_list(Key), "\r\n",
+        "Sec-WebSocket-Version: 13\r\n",
+        "\r\n"
+    ],
+    case gen_tcp:connect(HostStr, Port, [binary, {active, false}], 5000) of
+        {ok, Socket} ->
+            gen_tcp:send(Socket, Upgrade),
+            case read_headers(Socket) of
+                {ok, <<"HTTP/1.1 101", _/binary>>} ->
+                    {ok, Socket};
+                {ok, _Other} ->
+                    gen_tcp:close(Socket),
+                    {error, <<"not a 101 response">>};
+                {error, Reason} ->
+                    gen_tcp:close(Socket),
+                    {error, atom_to_binary(Reason, utf8)}
+            end;
+        {error, Reason} ->
+            {error, atom_to_binary(Reason, utf8)}
+    end.
+
+read_some(Socket, N) ->
+    Result = read_frames(Socket, N, <<>>),
+    normalize_result(Result).
+
+close(Socket) ->
+    gen_tcp:close(Socket).
+
+%%
+%% Internal
+%%
 
 read_headers(Socket) ->
     read_headers(Socket, <<>>).
