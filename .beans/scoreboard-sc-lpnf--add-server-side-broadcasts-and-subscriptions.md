@@ -42,7 +42,21 @@ Add the server-only live-update contract and server-side pubsub path for game ch
 - [ ] Public standings derives from finalized game updates, with no separate `StandingsUpdated` event.
 - [ ] Admin games page receives relevant game updates/creates.
 - [ ] Duplicate/self broadcasts are harmless because payloads are state replacement, not deltas.
+- [ ] Broadcast matching and page handling has test coverage.
 - [ ] `gleam check` passes in `server`.
+
+## Testing expectations
+
+Use red/green tests for the pure broadcast matching rules first. Cover:
+
+- exact game subscription receives matching game updates
+- team subscription receives updates and creates involving that team
+- finalized-games subscription receives only finalized game updates
+- all-games subscription receives updates and creates
+- duplicate broadcasts are state replacement and do not double-apply score deltas
+- standings derives from finalized `GameUpdated` and no `StandingsUpdated` type exists
+
+Add integration or smoke coverage for `server_component.select` delivery if practical in this bean. If not practical, state why and leave that behavior for the end-to-end smoke bean.
 
 ## References
 

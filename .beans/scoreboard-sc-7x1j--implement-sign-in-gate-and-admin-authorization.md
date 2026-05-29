@@ -31,7 +31,20 @@ Implement the public sign-in gate and protect the Admin Mount boundary.
 - [ ] Sign-out clears the admin cookie and returns to public pages.
 - [ ] Admin WebSocket endpoint rejects unauthenticated connections before runtime creation.
 - [ ] Authorized admin users can reach the Admin Mount.
+- [ ] Sign-in gate and Admin authorization behavior has test coverage.
 - [ ] `gleam check` passes in `server`.
+
+## Testing expectations
+
+Use red/green tests around the HTTP/auth boundary. Cover:
+
+- unauthenticated `/admin` redirects to sign-in with `return_to`
+- successful sign-in sets the expected cookies and redirects to `return_to`
+- invalid credentials do not grant admin access
+- sign-out clears the admin cookie
+- unauthenticated Admin WebSocket requests are rejected before runtime creation
+
+Tests should verify observable HTTP/auth behavior rather than private cookie parsing details unless a helper is intentionally public.
 
 ## References
 

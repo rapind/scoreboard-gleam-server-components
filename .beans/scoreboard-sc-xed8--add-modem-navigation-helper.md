@@ -32,7 +32,20 @@ Implement the Client target as a browser-only Modem navigation helper, not a Lus
 - [ ] Public helper does not intercept `/admin` as an active Public Mount route.
 - [ ] Admin helper only intercepts Admin Mount routes.
 - [ ] Client target has no Lustre app model/update/view.
+- [ ] Navigation helper behavior has test or browser-smoke coverage.
 - [ ] `gleam check` passes in `client`.
+
+## Testing expectations
+
+Use red/green tests for pure route/path filtering helpers if they exist. Add browser or Node smoke coverage for DOM/history behavior if practical. Cover:
+
+- same-Mount link click sets the server component `path` attribute
+- browser back/forward updates the `path` attribute
+- Public Mount navigation does not intercept `/admin`
+- Admin Mount navigation does not intercept public routes
+- no client Lustre app model/update/view is introduced
+
+Do not create a client TEA test harness. The client target is a navigation helper only.
 
 ## References
 

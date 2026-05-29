@@ -28,7 +28,19 @@ Add the server-only route model and route wiring for the Public and Admin Mounts
 - [ ] Dynamic segment files and route names follow the documented page convention (`id_`, `slug_`).
 - [ ] Direct URL requests and `path` attribute changes use the same server route parser.
 - [ ] Client target still navigates with strings only.
+- [ ] Route parsing has behavior-focused tests.
 - [ ] `gleam check` passes in `server`.
+
+## Testing expectations
+
+Use red/green tests for route parsing before implementation. Cover:
+
+- `/` and `/games` resolve to the public games route
+- `/games/:id`, `/standings`, and `/teams/:slug` parse correctly
+- `/admin` and `/admin/games` resolve to the admin games route
+- unknown routes become not found
+- percent-decoded dynamic segments are handled where routes need them
+- client target has no route model import
 
 ## References
 

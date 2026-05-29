@@ -28,6 +28,7 @@ Use `../scoreboard` as a behavior and visual reference when useful, but do not c
 - [ ] Admin routes render through the Admin Mount server component only after authorization.
 - [ ] Client-side navigation updates the server component `path` attribute instead of reloading same-Mount pages.
 - [ ] Admin score changes and game creation run inside the Admin server component and update other subscribed runtimes.
+- [ ] Each child bean adds behavior-focused test coverage where practical.
 - [ ] `gleam format` and `gleam check` pass for relevant targets.
 - [ ] The final implementation still has no `ToServer`, `ToClient`, codec, generated protocol, or client TEA layer.
 
@@ -45,16 +46,23 @@ Use `../scoreboard` as a behavior and visual reference when useful, but do not c
 
 ## Implementation order
 
-1. `scoreboard-sc-vlng` Create server shell and context
-2. `scoreboard-sc-w2av` Add database setup workflow
-3. `scoreboard-sc-a69u` Add server-only route wiring
-4. `scoreboard-sc-hv0t` Wire Lustre server component transport
-5. `scoreboard-sc-96wz` Implement public Mount and pages
-6. `scoreboard-sc-7x1j` Implement sign-in gate and admin authorization
-7. `scoreboard-sc-ng6a` Implement admin Mount and score desk
-8. `scoreboard-sc-lpnf` Add server-side broadcasts and subscriptions
-9. `scoreboard-sc-xed8` Add Modem navigation helper
-10. `scoreboard-sc-wndm` Add end-to-end smoke coverage
+Completed: `scoreboard-sc-vlng` Create server shell and context
+
+1. `scoreboard-sc-w2av` Add database setup workflow
+2. `scoreboard-sc-a69u` Add server-only route wiring
+3. `scoreboard-sc-hv0t` Wire Lustre server component transport
+4. `scoreboard-sc-96wz` Implement public Mount and pages
+5. `scoreboard-sc-7x1j` Implement sign-in gate and admin authorization
+6. `scoreboard-sc-ng6a` Implement admin Mount and score desk
+7. `scoreboard-sc-lpnf` Add server-side broadcasts and subscriptions
+8. `scoreboard-sc-xed8` Add Modem navigation helper
+9. `scoreboard-sc-wndm` Add end-to-end smoke coverage
+
+## Testing approach
+
+Every child bean should add behavior-focused test coverage where practical. Prefer red/green tracer bullets: write one failing test for one behavior, implement the smallest code that passes, then repeat. Do not write broad imagined test suites before implementation.
+
+When red/green is not reasonable, explain why in the bean summary and add the strongest practical verification instead. Examples: scaffolding-only work, generated-code refreshes, or browser behavior that needs a later smoke test harness.
 
 ## Handoff notes for Claude
 

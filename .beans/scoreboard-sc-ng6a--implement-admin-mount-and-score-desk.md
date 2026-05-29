@@ -39,7 +39,20 @@ Implement the Admin Mount as one Lustre server component with a server-owned gam
 - [ ] Admin score/finalization actions write to SQLite and update the initiating runtime.
 - [ ] Validation errors remain local to the initiating Admin runtime.
 - [ ] Admin page data and messages are local to `server/src/server/admin/pages/games.gleam`.
+- [ ] Admin score-desk behavior has mutation test coverage.
 - [ ] `gleam check` passes in `server`.
+
+## Testing expectations
+
+Use red/green tests for admin mutations. Cover:
+
+- authorized admin page loads seeded admin games
+- create game persists a row and updates the initiating page model
+- updating score/period persists changes and updates the initiating page model
+- marking final persists final state
+- invalid create or score input produces a local mutation result and does not broadcast as a live update
+
+Tests should exercise the page or Mount update boundary where possible. Database assertions are acceptable for mutation persistence because SQLite is the real boundary.
 
 ## References
 

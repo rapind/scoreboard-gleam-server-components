@@ -33,7 +33,20 @@ Add smoke coverage that proves the server-component baseline works end to end an
 - [ ] Same-Mount navigation avoids full reload and updates server-rendered content.
 - [ ] Guard check fails if `ToServer`, `ToClient`, generated protocol, codec, or client TEA returns.
 - [ ] `gleam format` and `gleam check` pass for all targets.
+- [ ] `glinter` passes, except explicitly named generated-code issues.
 - [ ] Test command(s) are documented in README or a bean note.
+
+## Testing expectations
+
+This bean closes gaps left by earlier beans. It should add end-to-end smoke coverage that exercises the running app through public behavior:
+
+- direct public page loads
+- Admin sign-in and authorization boundary
+- Admin mutation reflected in a subscribed public runtime
+- same-Mount browser navigation through `path` attribute changes
+- architecture guard for forbidden protocol/client-TEA concepts
+
+Use red/green where possible for missing smoke behaviors. If an earlier bean already added reliable coverage for a behavior, keep this bean focused on wiring those checks into a repeatable command.
 
 ## References
 

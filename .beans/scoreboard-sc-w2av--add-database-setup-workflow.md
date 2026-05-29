@@ -27,7 +27,18 @@ Make the baseline runnable from source without committing runtime SQLite databas
 - [ ] Migrations and seeds are applied in deterministic order.
 - [ ] Runtime DB files remain untracked and ignored.
 - [ ] README includes database setup and Marmot refresh notes.
+- [ ] Test coverage verifies successful setup behavior and at least one failure path.
 - [ ] `gleam check` passes in `server` after setup.
+
+## Testing expectations
+
+Add tests around the setup workflow's public/testable boundary. Cover:
+
+- fresh setup creates the expected users, teams, and games
+- migrations run before seeds in filename order
+- a missing directory, unreadable file, or SQL execution failure returns a failure instead of printing success
+
+Use a red/green loop for the failure behavior if the current script still swallows errors.
 
 ## References
 

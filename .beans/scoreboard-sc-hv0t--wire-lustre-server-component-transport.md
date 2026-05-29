@@ -27,7 +27,18 @@ Wire the browser WebSocket transport for Lustre server components while staying 
 - [ ] Each WebSocket connection gets its own component runtime.
 - [ ] Initial path is available to the Mount before first render.
 - [ ] The transport is generic Lustre server component plumbing, not a Scoreboard protocol.
+- [ ] Transport behavior has test or smoke coverage at the strongest practical boundary.
 - [ ] `gleam check` passes in `server`.
+
+## Testing expectations
+
+Prefer behavior tests around any pure transport helpers first. Add smoke coverage for the WebSocket path if practical in this bean. Cover:
+
+- a WebSocket connection starts a new component runtime
+- the initial path is passed to the Mount before the first render
+- browser runtime messages are forwarded to Lustre without a Scoreboard protocol layer
+
+Do not write fake tests that only assert private function calls. If full WebSocket smoke coverage needs the page Mount from a later bean, state that and add a focused test for the boundary this bean owns.
 
 ## References
 

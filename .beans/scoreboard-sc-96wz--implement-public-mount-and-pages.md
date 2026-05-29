@@ -39,7 +39,20 @@ Implement the Public Mount as one Lustre server component with server-owned page
 - [ ] `/teams/:slug` renders team detail with recent games.
 - [ ] Page views live inside server page modules, not `shared`.
 - [ ] Public Mount handles `path` attribute changes by loading and rendering the new route.
+- [ ] Public Mount and page behavior has route-by-route test coverage.
 - [ ] `gleam check` passes in `server`.
+
+## Testing expectations
+
+Use red/green tracer bullets route by route. Cover:
+
+- initial `/` or `/games` render includes seeded games
+- `/games/:id` renders the selected game and returns a page-local error for a missing game
+- `/standings` renders seeded standings
+- `/teams/:slug` renders team detail and recent games
+- changing the `path` attribute loads a new current page rather than preserving inactive page state
+
+Tests should exercise public page or Mount interfaces, not private helpers.
 
 ## References
 
