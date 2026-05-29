@@ -14,7 +14,6 @@ lustre = ">= 5.7.0 and < 7.0.0"
 mist = ">= 6.0.0 and < 7.0.0"
 sqlight = ">= 1.0.0 and < 2.0.0"
 simplifile = ">= 2.0.0 and < 3.0.0"
-scoreboard_shared = { path = "../shared" }
 
 [dev-dependencies]
 gleeunit = ">= 1.0.0 and < 2.0.0"
