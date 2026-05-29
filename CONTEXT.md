@@ -109,7 +109,7 @@ One running instance of a Mount's **Server component** for a browser WebSocket c
 _Avoid_: Shared Mount runtime, global component runtime
 
 **Sign-in gate**:
-The public sign-in flow that grants access to the **Admin Mount**.
+The public code-based sign-in flow that grants access to the **Admin Mount**.
 _Avoid_: Admin sign-in page
 
 **Admin mutation**:
@@ -217,6 +217,7 @@ _Avoid_: Page dispatcher, view-only module
 - The **Sign-in gate** protects the **Admin Mount**.
 - Unauthorized users do not get an **Admin Mount** **Component runtime**.
 - The **Sign-in gate** is rendered with a public **Server component**.
+- The **Sign-in gate** uses a sign-in code, not a password route.
 - **Admin mutations** are handled as server component messages.
 - **Admin mutations** perform database work through **Server effects**.
 - **Marmot reset** owns runtime database setup.
@@ -313,6 +314,9 @@ _Avoid_: Page dispatcher, view-only module
 >
 > **Dev:** "Should sign-in be plain HTML?"
 > **Domain expert:** "No. The **Sign-in gate** is rendered with a public **Server component**, while credentials are submitted through HTTP."
+>
+> **Dev:** "Should the Baseline app include password sign-in routes?"
+> **Domain expert:** "No. The **Sign-in gate** uses a sign-in code only."
 >
 > **Dev:** "Should score changes submit HTTP forms?"
 > **Domain expert:** "No. Score changes are **Admin mutations** handled by the **Admin Mount** server component."

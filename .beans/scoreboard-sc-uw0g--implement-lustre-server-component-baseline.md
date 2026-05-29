@@ -51,15 +51,15 @@ Completed:
 - `scoreboard-sc-vlng` Create server shell and context
 - `scoreboard-sc-w2av` Add database setup workflow
 - `scoreboard-sc-tdb0` Add cloned SQLite test database support
+- `scoreboard-sc-a69u` Add server-only route wiring
 
-1. `scoreboard-sc-a69u` Add server-only route wiring
-2. `scoreboard-sc-hv0t` Wire Lustre server component transport
-3. `scoreboard-sc-96wz` Implement public Mount and pages
-4. `scoreboard-sc-7x1j` Implement sign-in gate and admin authorization
-5. `scoreboard-sc-ng6a` Implement admin Mount and score desk
-6. `scoreboard-sc-lpnf` Add server-side broadcasts and subscriptions
-7. `scoreboard-sc-xed8` Add Modem navigation helper
-8. `scoreboard-sc-wndm` Add end-to-end smoke coverage
+1. `scoreboard-sc-hv0t` Wire Lustre server component transport
+2. `scoreboard-sc-96wz` Implement public Mount and pages
+3. `scoreboard-sc-7x1j` Implement sign-in gate and admin authorization
+4. `scoreboard-sc-ng6a` Implement admin Mount and score desk
+5. `scoreboard-sc-lpnf` Add server-side broadcasts and subscriptions
+6. `scoreboard-sc-xed8` Add Modem navigation helper
+7. `scoreboard-sc-wndm` Add end-to-end smoke coverage
 
 ## Testing approach
 

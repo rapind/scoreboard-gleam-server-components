@@ -7,8 +7,6 @@ priority: high
 created_at: 2026-05-29T08:30:51Z
 updated_at: 2026-05-29T08:30:51Z
 parent: scoreboard-sc-uw0g
-blocked_by:
-    - scoreboard-sc-a69u
 ---
 
 ## Goal
@@ -19,6 +17,7 @@ Implement the public sign-in gate and protect the Admin Mount boundary.
 
 - Add server-side authentication helpers for the seeded admin user.
 - Render the sign-in UI through public server-component-rendered UI.
+- Use a sign-in code flow only; do not add password sign-in routes.
 - Submit credentials through HTTP POST so cookies and redirects stay at the HTTP boundary.
 - Redirect unauthenticated `/admin` and `/admin/games` requests to sign-in with `return_to`.
 - Reject unauthenticated Admin WebSocket connections before creating an Admin Mount component runtime.
@@ -41,6 +40,7 @@ Use red/green tests around the HTTP/auth boundary. Cover:
 - unauthenticated `/admin` redirects to sign-in with `return_to`
 - successful sign-in sets the expected cookies and redirects to `return_to`
 - invalid credentials do not grant admin access
+- password sign-in routes do not exist
 - sign-out clears the admin cookie
 - unauthenticated Admin WebSocket requests are rejected before runtime creation
 
