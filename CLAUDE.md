@@ -4,4 +4,4 @@ Make sure you review any plan you are given and ask clarifying questions if you 
 
 Make sure you self-review your code before summarizing it for the user.
 
-Make sure lint (glinter) passes as the last step in a task, unless failures are intentional (intentional unused functions for future code).
+Make sure lint (glinter) passes as the last step in a task and during code review, unless failures are intentional, such as unused functions staged for later code.
