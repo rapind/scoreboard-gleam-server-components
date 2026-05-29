@@ -7,6 +7,7 @@ import gleeunit/should
 import mist
 import server/public/mount as public_mount
 import server/transport
+import support/test_db
 
 pub fn extract_path_from_query_test() -> Nil {
   let result = transport.extract_path_from_query([#("path", "/games/42")])
@@ -33,6 +34,8 @@ pub fn extract_path_with_root_path_test() -> Nil {
 }
 
 pub fn websocket_connect_receives_mount_json_test() -> Nil {
+  let assert Ok(db) = test_db.setup()
+
   let port = 19_876
 
   let assert Ok(started) =
@@ -43,7 +46,7 @@ pub fn websocket_connect_receives_mount_json_test() -> Nil {
             Ok(p) -> p
             Error(Nil) -> "/"
           }
-          transport.ws_handler(path, public_mount.app())(req)
+          transport.ws_handler(path, public_mount.app(db))(req)
         }
         _ ->
           response.new(404)
@@ -54,17 +57,22 @@ pub fn websocket_connect_receives_mount_json_test() -> Nil {
     |> mist.bind("localhost")
     |> mist.start()
 
-  let ws_result = ws_connect_and_read("localhost", port)
+  // Connect with path=/games/1 which exists in seed data.
+  // Read up to 10 frames to allow the runtime to process the init effect.
+  let ws_result = ws_connect_and_read("localhost", port, "/games/1", 10)
 
   process.send_exit(to: started.pid)
 
-  case ws_result {
-    Ok(text) -> should.equal(string.contains(text, "/games/42"), True)
-    Error(_) -> panic as "WS connect failed"
-  }
+  let assert Ok(frames) = ws_result
+  should.equal(string.contains(frames, "Toronto Towers"), True)
 
   Nil
 }
 
 @external(erlang, "ws_client_ffi", "connect_and_read")
-fn ws_connect_and_read(host: String, port: Int) -> Result(String, String)
+fn ws_connect_and_read(
+  host: String,
+  port: Int,
+  path: String,
+  max_frames: Int,
+) -> Result(String, String)

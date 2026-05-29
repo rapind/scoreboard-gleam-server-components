@@ -1,12 +1,13 @@
 -module(ws_client_ffi).
 
--export([connect_and_read/2]).
+-export([connect_and_read/4]).
 
-connect_and_read(Host, Port) ->
+connect_and_read(Host, Port, Path, MaxFrames) ->
     HostStr = binary_to_list(Host),
+    PathStr = binary_to_list(Path),
     Key = base64:encode(crypto:strong_rand_bytes(16)),
     Upgrade = [
-        "GET /lustre/ws/public?path=/games/42 HTTP/1.1\r\n",
+        "GET /lustre/ws/public?path=", PathStr, " HTTP/1.1\r\n",
         "Host: ", HostStr, ":", integer_to_list(Port), "\r\n",
         "Upgrade: websocket\r\n",
         "Connection: Upgrade\r\n",
@@ -19,7 +20,7 @@ connect_and_read(Host, Port) ->
             gen_tcp:send(Socket, Upgrade),
             case read_headers(Socket) of
                 {ok, <<"HTTP/1.1 101", _/binary>>} ->
-                    Result = read_frame_text(Socket),
+                    Result = read_frames(Socket, MaxFrames, <<>>),
                     gen_tcp:close(Socket),
                     normalize_result(Result);
                 {ok, _Other} ->
@@ -46,6 +47,18 @@ read_headers(Socket, Acc) ->
             end;
         {error, _} = Error ->
             Error
+    end.
+
+read_frames(_Socket, 0, Acc) ->
+    {ok, Acc};
+read_frames(Socket, Remaining, Acc) ->
+    case read_frame_text(Socket) of
+        {ok, Payload} ->
+            read_frames(Socket, Remaining - 1, <<Acc/binary, Payload/binary>>);
+        {error, _} when byte_size(Acc) > 0 ->
+            {ok, Acc};
+        {error, Reason} ->
+            {error, Reason}
     end.
 
 read_frame_text(Socket) ->
