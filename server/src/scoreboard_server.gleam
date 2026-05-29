@@ -65,6 +65,8 @@ pub fn handle_request(
 
     http.Get, ["lustre", "ws", "admin"] -> ws_admin(server_context, req)
 
+    http.Get, ["js", ..] -> serve_client_file(req)
+
     http.Post, ["sign_in"] -> handle_sign_in_post(server_context, req)
 
     http.Post, ["sign_out"] -> handle_sign_out(req)
@@ -74,6 +76,52 @@ pub fn handle_request(
     http.Get, _ -> serve_public_document(req)
 
     _, _ -> not_found()
+  }
+}
+
+fn serve_client_file(
+  req: request.Request(mist.Connection),
+) -> Response(mist.ResponseData) {
+  let path_segments = request.path_segments(req)
+  let rest = list.drop(path_segments, 1)
+  let relative_path = string.join(rest, "/")
+  // Only serve .mjs files; reject build artifacts (.erl, .beam, cache, etc.)
+  case string.ends_with(relative_path, ".mjs") {
+    False -> not_found()
+    True ->
+      case list.any(rest, fn(s: String) { s == ".." }) {
+        True -> not_found()
+        False -> serve_client_build_file(relative_path)
+      }
+  }
+}
+
+fn serve_client_build_file(
+  relative_path: String,
+) -> Response(mist.ResponseData) {
+  // Serve from the root of the JS build output so relative imports
+  // (e.g. ../gleam_stdlib/…) resolve correctly in the browser.
+  let base_dir = "../client/build/dev/javascript/"
+  let full_path = base_dir <> relative_path
+  case mist.send_file(full_path, offset: 0, limit: option.None) {
+    Ok(body) -> {
+      let content_type = case
+        string.ends_with(relative_path, ".mjs")
+        || string.ends_with(relative_path, ".js")
+      {
+        True -> "text/javascript"
+        False -> "application/octet-stream"
+      }
+      response.new(200)
+      |> response.set_header("content-type", content_type)
+      |> response.set_body(body)
+    }
+    Error(error) -> {
+      io.println_error(
+        "client: failed to serve file: " <> string.inspect(error),
+      )
+      not_found()
+    }
   }
 }
 
@@ -160,6 +208,10 @@ fn serve_public_document(
           ],
           "",
         ),
+        html.script(
+          [attribute.type_("module")],
+          "import { main } from \"/js/client/client.mjs\";\nmain();",
+        ),
       ]),
     ])
     |> element.to_document_string
@@ -196,6 +248,10 @@ fn serve_admin_document(path: String) -> Response(mist.ResponseData) {
             attribute.type_("module"),
           ],
           "",
+        ),
+        html.script(
+          [attribute.type_("module")],
+          "import { main } from \"/js/client/client.mjs\";\nmain();",
         ),
       ]),
     ])

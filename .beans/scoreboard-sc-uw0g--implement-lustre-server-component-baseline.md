@@ -80,9 +80,9 @@ Completed:
 - `scoreboard-sc-7x1j` Implement sign-in gate and admin authorization
 - `scoreboard-sc-ng6a` Implement admin Mount and score desk
 - `scoreboard-sc-lpnf` Add server-side broadcasts and subscriptions
+- `scoreboard-sc-xed8` Add Modem navigation helper
 
-1. `scoreboard-sc-xed8` Add Modem navigation helper
-2. `scoreboard-sc-wndm` Add end-to-end smoke coverage
+1. `scoreboard-sc-wndm` Add end-to-end smoke coverage
 
 ## Testing approach
 
