@@ -9,7 +9,6 @@ updated_at: 2026-05-29T08:30:51Z
 parent: scoreboard-sc-uw0g
 blocked_by:
     - scoreboard-sc-a69u
-    - scoreboard-sc-tdb0
 ---
 
 ## Goal

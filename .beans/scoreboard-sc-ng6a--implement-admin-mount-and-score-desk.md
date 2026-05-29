@@ -10,7 +10,6 @@ parent: scoreboard-sc-uw0g
 blocked_by:
     - scoreboard-sc-hv0t
     - scoreboard-sc-7x1j
-    - scoreboard-sc-tdb0
 ---
 
 ## Goal
