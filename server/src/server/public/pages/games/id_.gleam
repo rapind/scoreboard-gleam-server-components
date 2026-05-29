@@ -5,6 +5,9 @@ import gleam/string
 import lustre/effect.{type Effect}
 import lustre/element.{type Element}
 import lustre/element/html
+import server/broadcast.{
+  type Broadcast, type BroadcastSubscription, type LiveGame, GameUpdated,
+}
 import sqlight.{type Connection}
 
 pub type Model {
@@ -86,6 +89,41 @@ fn render_game(game: GameDetail) -> Element(Message) {
     html.text(score),
     html.text(" " <> game.period),
   ])
+}
+
+pub fn subscriptions(model: Model) -> List(BroadcastSubscription) {
+  case model {
+    Loaded(game) -> [broadcast.ExactGame(id: game.id)]
+    _ -> []
+  }
+}
+
+pub fn handle_broadcast(
+  model model: Model,
+  message message: Broadcast,
+) -> #(Model, Effect(Message)) {
+  case model, message {
+    Loaded(game), GameUpdated(live) ->
+      case live.id == game.id {
+        True -> #(Loaded(game: live_to_detail(live)), effect.none())
+        False -> #(model, effect.none())
+      }
+    _, _ -> #(model, effect.none())
+  }
+}
+
+fn live_to_detail(game: LiveGame) -> GameDetail {
+  GameDetail(
+    id: game.id,
+    home_name: game.home_name,
+    home_slug: game.home_slug,
+    away_name: game.away_name,
+    away_slug: game.away_slug,
+    home_score: game.home_score,
+    away_score: game.away_score,
+    period: game.period,
+    is_final: game.is_final,
+  )
 }
 
 fn load_game(db: Connection, id: Int) -> Effect(Message) {

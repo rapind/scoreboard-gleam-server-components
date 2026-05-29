@@ -1,6 +1,7 @@
 import gleam/string
 import gleeunit/should
 import lustre/element
+import server/broadcast
 import server/public/mount
 import server/public/pages/games
 import server/public/pages/games/id_ as game_detail
@@ -94,7 +95,8 @@ pub fn missing_team_is_not_found_test() -> Nil {
 pub fn path_change_loads_new_page_test() -> Nil {
   let assert Ok(db) = test_db.setup()
 
-  let app = mount.app(db)
+  let registry = broadcast.spawn_registry()
+  let app = mount.app(db, registry)
 
   // Start at / and drive through the load cycle.
   let #(model, _init_effect) = app.init("/")

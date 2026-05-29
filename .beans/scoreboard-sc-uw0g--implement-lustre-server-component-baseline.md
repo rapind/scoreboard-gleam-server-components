@@ -77,12 +77,12 @@ Completed:
 - `scoreboard-sc-a69u` Add server-only route wiring
 - `scoreboard-sc-hv0t` Wire Lustre server component transport
 - `scoreboard-sc-96wz` Implement public Mount and pages
+- `scoreboard-sc-7x1j` Implement sign-in gate and admin authorization
+- `scoreboard-sc-ng6a` Implement admin Mount and score desk
+- `scoreboard-sc-lpnf` Add server-side broadcasts and subscriptions
 
-1. `scoreboard-sc-7x1j` Implement sign-in gate and admin authorization
-2. `scoreboard-sc-ng6a` Implement admin Mount and score desk
-3. `scoreboard-sc-lpnf` Add server-side broadcasts and subscriptions
-4. `scoreboard-sc-xed8` Add Modem navigation helper
-5. `scoreboard-sc-wndm` Add end-to-end smoke coverage
+1. `scoreboard-sc-xed8` Add Modem navigation helper
+2. `scoreboard-sc-wndm` Add end-to-end smoke coverage
 
 ## Testing approach
 

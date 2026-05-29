@@ -6,6 +6,10 @@ import gleam/string
 import lustre/effect.{type Effect}
 import lustre/element.{type Element}
 import lustre/element/html
+import server/broadcast.{
+  type Broadcast, type BroadcastSubscription, type LiveGame, AllGames,
+  GameCreated, GameUpdated,
+}
 import sqlight.{type Connection}
 
 pub type Model {
@@ -78,6 +82,59 @@ fn render_game(game: GameSummary) -> Element(Message) {
     html.text(" " <> score),
     html.text(" " <> game.period),
   ])
+}
+
+pub fn subscriptions(_model: Model) -> List(BroadcastSubscription) {
+  [AllGames]
+}
+
+pub fn handle_broadcast(
+  model model: Model,
+  message message: Broadcast,
+) -> #(Model, Effect(Message)) {
+  case model, message {
+    Loaded(games), GameCreated(game) -> {
+      let summary = live_to_summary(game)
+      case list.any(games, fn(g) { g.id == summary.id }) {
+        True -> #(
+          Loaded(games: replace_game_in_list(games, summary)),
+          effect.none(),
+        )
+        False -> #(Loaded(games: [summary, ..games]), effect.none())
+      }
+    }
+    Loaded(games), GameUpdated(game) -> #(
+      Loaded(games: replace_game_in_list(games, live_to_summary(game))),
+      effect.none(),
+    )
+    _, _ -> #(model, effect.none())
+  }
+}
+
+fn live_to_summary(game: LiveGame) -> GameSummary {
+  GameSummary(
+    id: game.id,
+    home_name: game.home_name,
+    home_slug: game.home_slug,
+    away_name: game.away_name,
+    away_slug: game.away_slug,
+    home_score: game.home_score,
+    away_score: game.away_score,
+    period: game.period,
+    is_final: game.is_final,
+  )
+}
+
+fn replace_game_in_list(
+  games: List(GameSummary),
+  game: GameSummary,
+) -> List(GameSummary) {
+  list.map(games, fn(g) {
+    case g.id == game.id {
+      True -> game
+      False -> g
+    }
+  })
 }
 
 fn load_games(db: Connection) -> Effect(Message) {

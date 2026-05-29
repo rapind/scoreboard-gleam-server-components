@@ -5,6 +5,7 @@ import gleam/http/response
 import gleam/string
 import gleeunit/should
 import mist
+import server/broadcast
 import server/public/mount as public_mount
 import server/transport
 import support/test_db
@@ -38,6 +39,7 @@ pub fn websocket_connect_receives_mount_json_test() -> Nil {
 
   let port = 19_876
 
+  let registry = broadcast.spawn_registry()
   let assert Ok(started) =
     mist.new(fn(req) {
       case request.path_segments(req) {
@@ -46,7 +48,7 @@ pub fn websocket_connect_receives_mount_json_test() -> Nil {
             Ok(p) -> p
             Error(Nil) -> "/"
           }
-          transport.ws_handler(path, public_mount.app(db))(req)
+          transport.ws_handler(path, public_mount.app(db, registry))(req)
         }
         _ ->
           response.new(404)

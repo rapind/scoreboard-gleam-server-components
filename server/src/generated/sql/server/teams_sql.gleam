@@ -44,3 +44,25 @@ pub fn get_team_by_slug(
     },
   )
 }
+
+/// Generated from src/server/sql/teams/list_teams.sql
+pub type ListTeamsRow {
+  ListTeamsRow(code: Option(String), name: String, slug: String)
+}
+
+/// Generated from src/server/sql/teams/list_teams.sql
+pub fn list_teams(
+  db db: sqlight.Connection,
+) -> Result(List(ListTeamsRow), sqlight.Error) {
+  sqlight.query(
+    "SELECT code, name, slug FROM teams ORDER BY code",
+    on: db,
+    with: [],
+    expecting: {
+      use code <- decode.field(0, decode.optional(decode.string))
+      use name <- decode.field(1, decode.string)
+      use slug <- decode.field(2, decode.string)
+      decode.success(ListTeamsRow(code:, name:, slug:))
+    },
+  )
+}

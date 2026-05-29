@@ -7,6 +7,7 @@ import gleam/string
 import lustre/effect.{type Effect}
 import lustre/element.{type Element}
 import lustre/element/html
+import server/broadcast.{type BroadcastSubscription, FinalizedGames}
 import sqlight.{type Connection}
 
 pub type Model {
@@ -78,6 +79,14 @@ fn render_row(row: StandingRow) -> Element(Message) {
       <> int.to_string(row.losses),
     ),
   ])
+}
+
+pub fn subscriptions(_model: Model) -> List(BroadcastSubscription) {
+  [FinalizedGames]
+}
+
+pub fn reload(db: Connection) -> Effect(Message) {
+  effect.map(load_standings(db), fn(msg) { msg })
 }
 
 fn load_standings(db: Connection) -> Effect(Message) {
