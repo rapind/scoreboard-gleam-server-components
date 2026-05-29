@@ -10,7 +10,7 @@ parent: scoreboard-sc-uw0g
 blocked_by:
     - scoreboard-sc-a69u
     - scoreboard-sc-hv0t
-    - scoreboard-sc-w2av
+    - scoreboard-sc-tdb0
 ---
 
 ## Goal
@@ -53,6 +53,8 @@ Use red/green tracer bullets route by route. Cover:
 - changing the `path` attribute loads a new current page rather than preserving inactive page state
 
 Tests should exercise public page or Mount interfaces, not private helpers.
+
+Use `server/test/support/test_db.gleam` for SQLite-backed tests so each test gets an isolated in-memory clone of the seeded database.
 
 Use Birdie snapshots for rendered page HTML where the markup shape is the behavior under review. Keep data-loading assertions direct when direct values are clearer.
 

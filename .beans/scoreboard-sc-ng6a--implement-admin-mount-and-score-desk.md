@@ -10,7 +10,7 @@ parent: scoreboard-sc-uw0g
 blocked_by:
     - scoreboard-sc-hv0t
     - scoreboard-sc-7x1j
-    - scoreboard-sc-w2av
+    - scoreboard-sc-tdb0
 ---
 
 ## Goal
@@ -53,6 +53,8 @@ Use red/green tests for admin mutations. Cover:
 - invalid create or score input produces a local mutation result and does not broadcast as a live update
 
 Tests should exercise the page or Mount update boundary where possible. Database assertions are acceptable for mutation persistence because SQLite is the real boundary.
+
+Use `server/test/support/test_db.gleam` for mutation tests so each test gets an isolated in-memory clone of the seeded database.
 
 Use Birdie snapshots for stable admin score-desk HTML. Assert mutation results and database persistence directly.
 

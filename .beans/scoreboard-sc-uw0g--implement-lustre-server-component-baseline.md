@@ -46,11 +46,14 @@ Use `../scoreboard` as a behavior and visual reference when useful, but do not c
 
 ## Implementation order
 
-Completed: `scoreboard-sc-vlng` Create server shell and context
+Completed:
 
-1. `scoreboard-sc-w2av` Add database setup workflow
-2. `scoreboard-sc-a69u` Add server-only route wiring
-3. `scoreboard-sc-hv0t` Wire Lustre server component transport
+- `scoreboard-sc-vlng` Create server shell and context
+- `scoreboard-sc-w2av` Add database setup workflow
+
+1. `scoreboard-sc-a69u` Add server-only route wiring
+2. `scoreboard-sc-hv0t` Wire Lustre server component transport
+3. `scoreboard-sc-tdb0` Add cloned SQLite test database support
 4. `scoreboard-sc-96wz` Implement public Mount and pages
 5. `scoreboard-sc-7x1j` Implement sign-in gate and admin authorization
 6. `scoreboard-sc-ng6a` Implement admin Mount and score desk

@@ -9,6 +9,7 @@ updated_at: 2026-05-29T08:30:51Z
 parent: scoreboard-sc-uw0g
 blocked_by:
     - scoreboard-sc-a69u
+    - scoreboard-sc-tdb0
 ---
 
 ## Goal
@@ -43,6 +44,8 @@ Use red/green tests around the HTTP/auth boundary. Cover:
 - invalid credentials do not grant admin access
 - sign-out clears the admin cookie
 - unauthenticated Admin WebSocket requests are rejected before runtime creation
+
+Use `server/test/support/test_db.gleam` for SQLite-backed auth tests so each test gets an isolated in-memory clone of the seeded database.
 
 Tests should verify observable HTTP/auth behavior rather than private cookie parsing details unless a helper is intentionally public.
 

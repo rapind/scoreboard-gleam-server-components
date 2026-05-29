@@ -128,6 +128,18 @@ _Avoid_: Custom runtime hook
 Server-owned dependencies passed to Mount components.
 _Avoid_: Global runtime state, shared client state
 
+**Marmot reset**:
+The database setup command that creates a SQLite database from checked-in migrations and seeds.
+_Avoid_: Custom setup script
+
+**Test database**:
+A fresh in-memory SQLite clone used by one server test.
+_Avoid_: Shared runtime database, temp file database
+
+**Template database**:
+A cached SQLite database created from **Marmot reset** and cloned for tests.
+_Avoid_: Per-test migrated database
+
 **Live update**:
 A server-side notification that lets an open Public Mount reflect changed scoreboard data.
 _Avoid_: ToClient, client push
@@ -207,6 +219,11 @@ _Avoid_: Page dispatcher, view-only module
 - The **Sign-in gate** is rendered with a public **Server component**.
 - **Admin mutations** are handled as server component messages.
 - **Admin mutations** perform database work through **Server effects**.
+- **Marmot reset** owns runtime database setup.
+- The baseline does not define a custom migration runner or seed runner.
+- Server tests use **Test databases** for SQLite-backed behavior.
+- A **Test database** is cloned from a **Template database**.
+- The **Template database** is created through **Marmot reset**.
 - Broadcast subscriptions use **Select effects**.
 - **Server effects** use dependencies from the **Server context**.
 - **Admin mutations** can produce **Live updates**.
@@ -308,6 +325,12 @@ _Avoid_: Page dispatcher, view-only module
 >
 > **Dev:** "Should Mount components reach for global database state?"
 > **Domain expert:** "No. They receive server-owned dependencies through **Server context**."
+>
+> **Dev:** "Should the Baseline app define `dev/setup_db.gleam`?"
+> **Domain expert:** "No. **Marmot reset** owns database setup."
+>
+> **Dev:** "Should every database test run migrations and seeds from scratch?"
+> **Domain expert:** "No. Build one **Template database** with **Marmot reset**, then clone **Test databases** from it."
 >
 > **Dev:** "Are public score changes delivered through `ToClient`?"
 > **Domain expert:** "No. Public score changes are **Live updates** inside the server component app."
