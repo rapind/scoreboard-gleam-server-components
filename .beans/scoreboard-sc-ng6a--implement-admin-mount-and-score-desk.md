@@ -8,7 +8,6 @@ created_at: 2026-05-29T08:31:04Z
 updated_at: 2026-05-29T08:31:58Z
 parent: scoreboard-sc-uw0g
 blocked_by:
-    - scoreboard-sc-hv0t
     - scoreboard-sc-7x1j
 ---
 
@@ -18,7 +17,7 @@ Implement the Admin Mount as one Lustre server component with a server-owned gam
 
 ## Scope
 
-- Add `server/src/server/admin_component.gleam` or equivalent Mount component module.
+- Replace the minimal Admin Mount placeholder from the transport bean with the real Admin Mount component. Do not create a second parallel Mount module.
 - Add `server/src/server/admin/pages/games.gleam`.
 - Page owns model, message, loading, update, view, `subscriptions`, and `handle_broadcast`.
 - Load admin games from Marmot-generated SQL.
@@ -30,6 +29,8 @@ Implement the Admin Mount as one Lustre server component with a server-owned gam
 - Database writes should run through Lustre effects or the nearest idiomatic Lustre server-component effect shape.
 - Local validation/errors remain mutation results for the initiating runtime.
 - Do not use HTTP form actions for score desk mutations.
+- The Admin Mount must expose a `lustre.App` used by the existing authorized Admin transport route.
+- Delete temporary placeholder tests that only asserted placeholder render text once real admin page coverage exists.
 
 ## Acceptance criteria
 
@@ -40,6 +41,7 @@ Implement the Admin Mount as one Lustre server component with a server-owned gam
 - [ ] Admin page data and messages are local to `server/src/server/admin/pages/games.gleam`.
 - [ ] Admin score-desk behavior has mutation test coverage.
 - [ ] `gleam check` passes in `server`.
+- [ ] `glinter` passes with no temporary unused-code exceptions.
 
 ## Testing expectations
 
@@ -50,6 +52,7 @@ Use red/green tests for admin mutations. Cover:
 - updating score/period persists changes and updates the initiating page model
 - marking final persists final state
 - invalid create or score input produces a local mutation result and does not broadcast as a live update
+- authorized Admin WebSocket initial mount renders the real score desk, not placeholder text
 
 Tests should exercise the page or Mount update boundary where possible. Database assertions are acceptable for mutation persistence because SQLite is the real boundary.
 

@@ -24,6 +24,9 @@ Implement the Client target as a browser-only Modem navigation helper, not a Lus
 - Do not import server route models or shared domain types.
 - Do not define a client Lustre app or client TEA model/update/view.
 - Cross-Mount navigation, such as Public to `/admin`, should use normal browser navigation.
+- The helper must target existing server component elements and mutate their `path` attribute only. It must not render UI.
+- The helper must ignore modified clicks, external links, downloads, targeted links, and links outside the active Mount.
+- The helper must not import from `server/` or `shared/`.
 
 ## Acceptance criteria
 
@@ -34,6 +37,8 @@ Implement the Client target as a browser-only Modem navigation helper, not a Lus
 - [ ] Client target has no Lustre app model/update/view.
 - [ ] Navigation helper behavior has test or browser-smoke coverage.
 - [ ] `gleam check` passes in `client`.
+- [ ] `glinter` passes for the client target if configured there, or the bean summary states why it is server-only.
+- [ ] Architecture guard confirms no client TEA, route model imports, or shared-domain imports were introduced.
 
 ## Testing expectations
 
@@ -44,6 +49,7 @@ Use red/green tests for pure route/path filtering helpers if they exist. Add bro
 - Public Mount navigation does not intercept `/admin`
 - Admin Mount navigation does not intercept public routes
 - no client Lustre app model/update/view is introduced
+- modified clicks and external links are not intercepted
 
 Do not create a client TEA test harness. The client target is a navigation helper only.
 

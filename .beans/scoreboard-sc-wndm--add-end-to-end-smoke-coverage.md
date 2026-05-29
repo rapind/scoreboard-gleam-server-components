@@ -24,6 +24,8 @@ Add smoke coverage that proves the server-component baseline works end to end an
 - Cover same-Mount navigation through the `path` attribute if feasible in a smoke test.
 - Add architecture guard checks for removed protocol concepts.
 - Keep tests focused on the baseline behavior, not generated framework internals.
+- Smoke tests must exercise the app through public HTTP/WebSocket/browser behavior. Do not satisfy this bean with direct page helper tests.
+- Test setup and cleanup must be reliable on success and failure paths.
 
 ## Acceptance criteria
 
@@ -35,6 +37,7 @@ Add smoke coverage that proves the server-component baseline works end to end an
 - [ ] `gleam format` and `gleam check` pass for all targets.
 - [ ] `glinter` passes, except explicitly named generated-code issues.
 - [ ] Test command(s) are documented in README or a bean note.
+- [ ] Smoke harness shuts down servers, sockets, browser sessions, and temp files on failure as well as success.
 
 ## Testing expectations
 

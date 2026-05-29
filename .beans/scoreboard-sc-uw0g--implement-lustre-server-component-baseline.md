@@ -32,6 +32,28 @@ Use `../scoreboard` as a behavior and visual reference when useful, but do not c
 - [ ] `gleam format` and `gleam check` pass for relevant targets.
 - [ ] The final implementation still has no `ToServer`, `ToClient`, codec, generated protocol, or client TEA layer.
 
+## Child bean acceptance bar
+
+Every child bean must meet the task it was assigned and compile cleanly. Do not report a bean as done while any of these are true:
+
+- Production routes or modules are still placeholders that do not use the new implementation.
+- Public exports exist only for a future bean. Future callers are not an acceptable glinter-ignore reason.
+- A test only proves a helper works while the production path remains unwired.
+- A test checks removed or old behavior after the replacement behavior is known.
+- Test cleanup runs only on the success path.
+- A runtime, server, database connection, process, or socket can leak on error, failed startup, failed upgrade, invalid input, or assertion failure.
+- The implementation uses Lustre internals when a public Lustre API covers the same behavior.
+- ETF, `term_to_binary`, `binary_to_term`, or Erlang term serialization appears anywhere in app or test code.
+- The summary names checks that were not actually run.
+
+If a bean needs a temporary placeholder to make the current vertical slice executable, the placeholder must be directly wired through the production path, covered by the current task's tests, and replaced or deleted by the next bean that owns the real behavior. Do not leave duplicate placeholder tests once stronger behavior coverage exists.
+
+Every bean summary must list exact commands run and any intentional exceptions. `glinter` is the last code-quality command. `glinter` exceptions must name the file, rule, and durable reason; temporary unused code is not durable.
+
+Every bean that touches transport, WebSocket tests, FFI, or client-server boundaries must run this guard:
+
+`rg "term_to_binary|binary_to_term|ETF|External Term Format" server/src server/test client shared`
+
 ## Primary references
 
 - `CONTEXT.md`
@@ -52,14 +74,14 @@ Completed:
 - `scoreboard-sc-w2av` Add database setup workflow
 - `scoreboard-sc-tdb0` Add cloned SQLite test database support
 - `scoreboard-sc-a69u` Add server-only route wiring
+- `scoreboard-sc-hv0t` Wire Lustre server component transport
 
-1. `scoreboard-sc-hv0t` Wire Lustre server component transport
-2. `scoreboard-sc-96wz` Implement public Mount and pages
-3. `scoreboard-sc-7x1j` Implement sign-in gate and admin authorization
-4. `scoreboard-sc-ng6a` Implement admin Mount and score desk
-5. `scoreboard-sc-lpnf` Add server-side broadcasts and subscriptions
-6. `scoreboard-sc-xed8` Add Modem navigation helper
-7. `scoreboard-sc-wndm` Add end-to-end smoke coverage
+1. `scoreboard-sc-96wz` Implement public Mount and pages
+2. `scoreboard-sc-7x1j` Implement sign-in gate and admin authorization
+3. `scoreboard-sc-ng6a` Implement admin Mount and score desk
+4. `scoreboard-sc-lpnf` Add server-side broadcasts and subscriptions
+5. `scoreboard-sc-xed8` Add Modem navigation helper
+6. `scoreboard-sc-wndm` Add end-to-end smoke coverage
 
 ## Testing approach
 

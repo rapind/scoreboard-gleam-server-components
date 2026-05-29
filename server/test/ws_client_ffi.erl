@@ -1,0 +1,76 @@
+-module(ws_client_ffi).
+
+-export([connect_and_read/2]).
+
+connect_and_read(Host, Port) ->
+    HostStr = binary_to_list(Host),
+    Key = base64:encode(crypto:strong_rand_bytes(16)),
+    Upgrade = [
+        "GET /lustre/ws/public?path=/games/42 HTTP/1.1\r\n",
+        "Host: ", HostStr, ":", integer_to_list(Port), "\r\n",
+        "Upgrade: websocket\r\n",
+        "Connection: Upgrade\r\n",
+        "Sec-WebSocket-Key: ", binary_to_list(Key), "\r\n",
+        "Sec-WebSocket-Version: 13\r\n",
+        "\r\n"
+    ],
+    case gen_tcp:connect(HostStr, Port, [binary, {active, false}], 5000) of
+        {ok, Socket} ->
+            gen_tcp:send(Socket, Upgrade),
+            case read_headers(Socket) of
+                {ok, <<"HTTP/1.1 101", _/binary>>} ->
+                    Result = read_frame_text(Socket),
+                    gen_tcp:close(Socket),
+                    normalize_result(Result);
+                {ok, _Other} ->
+                    gen_tcp:close(Socket),
+                    {error, <<"not a 101 response">>};
+                {error, Reason} ->
+                    gen_tcp:close(Socket),
+                    {error, atom_to_binary(Reason, utf8)}
+            end;
+        {error, Reason} ->
+            {error, atom_to_binary(Reason, utf8)}
+    end.
+
+read_headers(Socket) ->
+    read_headers(Socket, <<>>).
+
+read_headers(Socket, Acc) ->
+    case gen_tcp:recv(Socket, 1, 5000) of
+        {ok, Data} ->
+            NewAcc = <<Acc/binary, Data/binary>>,
+            case binary:match(NewAcc, <<"\r\n\r\n">>) of
+                nomatch -> read_headers(Socket, NewAcc);
+                _ -> {ok, NewAcc}
+            end;
+        {error, _} = Error ->
+            Error
+    end.
+
+read_frame_text(Socket) ->
+    case gen_tcp:recv(Socket, 2, 5000) of
+        {ok, <<_First:8, MaskLen:8>>} ->
+            Len = MaskLen band 16#7F,
+            case Len of
+                126 ->
+                    case gen_tcp:recv(Socket, 2, 5000) of
+                        {ok, <<ExtLen:16>>} -> read_payload(Socket, ExtLen);
+                        Error -> Error
+                    end;
+                127 ->
+                    {error, <<"frame too large">>};
+                _ ->
+                    read_payload(Socket, Len)
+            end;
+        {error, _} = Error ->
+            Error
+    end.
+
+read_payload(Socket, Len) ->
+    gen_tcp:recv(Socket, Len, 5000).
+
+normalize_result({ok, Payload}) ->
+    {ok, unicode:characters_to_binary(Payload)};
+normalize_result({error, _}) ->
+    {error, <<"read failed">>}.

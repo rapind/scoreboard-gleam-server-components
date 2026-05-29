@@ -7,8 +7,6 @@ priority: high
 created_at: 2026-05-29T08:30:39Z
 updated_at: 2026-05-29T08:31:58Z
 parent: scoreboard-sc-uw0g
-blocked_by:
-    - scoreboard-sc-hv0t
 ---
 
 ## Goal
@@ -17,7 +15,7 @@ Implement the Public Mount as one Lustre server component with server-owned page
 
 ## Scope
 
-- Add `server/src/server/public_component.gleam` or equivalent Mount component module.
+- Replace the minimal Public Mount placeholder from the transport bean with the real Public Mount component. Do not create a second parallel Mount module.
 - Add server page modules:
   - `server/src/server/public/pages/games.gleam`
   - `server/src/server/public/pages/games/id_.gleam`
@@ -28,6 +26,9 @@ Implement the Public Mount as one Lustre server component with server-owned page
 - Keep page-shaped data local to pages.
 - Render enough HTML to match the generated app's public behavior: games list, game detail, standings, team page, and not found.
 - The Public Mount holds one current page and delegates to the active page.
+- The Public Mount must expose a `lustre.App` used by the existing transport route.
+- The Public Mount must handle `path` attribute updates through Lustre server component attribute decoding, parse the path with `server/src/generated/routes/public.gleam`, load route data, and replace the current page.
+- Delete temporary placeholder tests that only asserted placeholder render text once real page coverage exists.
 
 ## Acceptance criteria
 
@@ -37,8 +38,11 @@ Implement the Public Mount as one Lustre server component with server-owned page
 - [ ] `/teams/:slug` renders team detail with recent games.
 - [ ] Page views live inside server page modules, not `shared`.
 - [ ] Public Mount handles `path` attribute changes by loading and rendering the new route.
+- [ ] Public WebSocket initial render uses the path from the transport query and renders the matching page without a second data request.
+- [ ] The existing Public transport route uses the real Public Mount app.
 - [ ] Public Mount and page behavior has route-by-route test coverage.
 - [ ] `gleam check` passes in `server`.
+- [ ] `glinter` passes with no temporary unused-code exceptions.
 
 ## Testing expectations
 
@@ -49,6 +53,8 @@ Use red/green tracer bullets route by route. Cover:
 - `/standings` renders seeded standings
 - `/teams/:slug` renders team detail and recent games
 - changing the `path` attribute loads a new current page rather than preserving inactive page state
+- WebSocket initial mount for at least one public route renders route data from the path query
+- temporary placeholder text is gone from public behavior
 
 Tests should exercise public page or Mount interfaces, not private helpers.
 

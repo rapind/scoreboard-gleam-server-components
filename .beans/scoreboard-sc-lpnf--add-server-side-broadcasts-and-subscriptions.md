@@ -32,6 +32,9 @@ Add the server-only live-update contract and server-side pubsub path for game ch
 - Page modules expose subscriptions with a plain page-level function.
 - Mount components subscribe based on the current page and route broadcasts to the current page's `handle_broadcast`.
 - Admin mutations publish broadcasts only after committed data changes.
+- Use `server_component.select` from inside the Mount component runtime. Do not create a custom browser protocol, a global client socket, or client-visible broadcast payloads.
+- Broadcast delivery must update only the current page model for that runtime.
+- Validation errors, attempted actions, and form-local states must not publish broadcasts.
 
 ## Acceptance criteria
 
@@ -44,6 +47,8 @@ Add the server-only live-update contract and server-side pubsub path for game ch
 - [ ] Duplicate/self broadcasts are harmless because payloads are state replacement, not deltas.
 - [ ] Broadcast matching and page handling has test coverage.
 - [ ] `gleam check` passes in `server`.
+- [ ] `glinter` passes with no temporary unused-code exceptions.
+- [ ] Architecture guard confirms no `StandingsUpdated`, `ToServer`, `ToClient`, or broadcast client protocol was introduced.
 
 ## Testing expectations
 
@@ -55,6 +60,8 @@ Use red/green tests for the pure broadcast matching rules first. Cover:
 - all-games subscription receives updates and creates
 - duplicate broadcasts are state replacement and do not double-apply score deltas
 - standings derives from finalized `GameUpdated` and no `StandingsUpdated` type exists
+- broadcasts from admin mutations are sent only after the database write succeeds
+- invalid admin mutations do not publish broadcasts
 
 Add integration or smoke coverage for `server_component.select` delivery if practical in this bean. If not practical, state why and leave that behavior for the end-to-end smoke bean.
 

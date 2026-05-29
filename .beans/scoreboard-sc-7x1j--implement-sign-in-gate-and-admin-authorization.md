@@ -22,6 +22,8 @@ Implement the public sign-in gate and protect the Admin Mount boundary.
 - Redirect unauthenticated `/admin` and `/admin/games` requests to sign-in with `return_to`.
 - Reject unauthenticated Admin WebSocket connections before creating an Admin Mount component runtime.
 - Keep credential/session handling outside the Admin Mount component itself.
+- Do not add a long-lived test whose only purpose is to assert an old password route returns 404. Use a source guard if needed to prove password sign-in code was not introduced.
+- Authorization must be checked before `transport.ws_handler` or any Admin Mount runtime startup.
 
 ## Acceptance criteria
 
@@ -32,6 +34,7 @@ Implement the public sign-in gate and protect the Admin Mount boundary.
 - [ ] Authorized admin users can reach the Admin Mount.
 - [ ] Sign-in gate and Admin authorization behavior has test coverage.
 - [ ] `gleam check` passes in `server`.
+- [ ] `glinter` passes with no temporary unused-code exceptions.
 
 ## Testing expectations
 
@@ -40,9 +43,9 @@ Use red/green tests around the HTTP/auth boundary. Cover:
 - unauthenticated `/admin` redirects to sign-in with `return_to`
 - successful sign-in sets the expected cookies and redirects to `return_to`
 - invalid credentials do not grant admin access
-- password sign-in routes do not exist
 - sign-out clears the admin cookie
 - unauthenticated Admin WebSocket requests are rejected before runtime creation
+- no password sign-in implementation is introduced, checked with a source guard rather than an old-route behavior test
 
 Use `server/test/support/test_db.gleam` for SQLite-backed auth tests so each test gets an isolated in-memory clone of the seeded database.
 
