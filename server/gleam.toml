@@ -23,6 +23,7 @@ marmot = ">= 1.6.0 and < 2.0.0"
 [tools.glinter]
 stats = true
 warnings_as_errors = true
+exclude = ["src/generated/sql/"]
 
 [tools.marmot]
 database = "db/scoreboard.db"
