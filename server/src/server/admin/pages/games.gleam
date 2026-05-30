@@ -11,22 +11,17 @@ import lustre/effect.{type Effect}
 import lustre/element.{type Element}
 import lustre/element/html
 import lustre/event
-import lustre/server_component
 import server/broadcast.{type Broadcast, type LiveGame, LiveGame}
 import server/ui
 import sqlight.{type Connection}
 
 pub type MutationError {
-  EmptyTeamCode
-  SameTeam
   GameNotFound
   DbError(reason: String)
 }
 
 fn mutation_error_to_string(err: MutationError) -> String {
   case err {
-    EmptyTeamCode -> "Both home and away teams are required"
-    SameTeam -> "Home and away teams must differ"
     GameNotFound -> "Game not found"
     DbError(reason:) -> "Database error: " <> reason
   }
@@ -42,8 +37,6 @@ pub type LoadedData {
   LoadedData(
     games: List(AdminGame),
     teams: List(TeamInfo),
-    create_home: String,
-    create_away: String,
     error: Option(String),
   )
 }
@@ -67,11 +60,6 @@ pub type AdminGame {
 pub type Message {
   GamesLoaded(games: List(AdminGame), teams: List(TeamInfo))
   GamesFailed
-  CreateHomeChanged(code: String)
-  CreateAwayChanged(code: String)
-  CreateSubmitted
-  GameCreated(game: AdminGame)
-  CreateFailed(reason: String)
   ScoreSubmitted(game_id: Int, home_score: Int, away_score: Int, period: String)
   ScoreUpdated(game: AdminGame)
   ScoreUpdateFailed(game_id: Int, reason: String)
@@ -92,54 +80,11 @@ pub fn update(
 ) -> #(Model, Effect(Message)) {
   case msg {
     GamesLoaded(games, teams) -> #(
-      Loaded(LoadedData(
-        games:,
-        teams:,
-        create_home: "",
-        create_away: "",
-        error: None,
-      )),
+      Loaded(LoadedData(games:, teams:, error: None)),
       effect.none(),
     )
 
     GamesFailed -> #(Failed, effect.none())
-
-    CreateHomeChanged(code) ->
-      update_create_field(model:, field: "home", value: code)
-    CreateAwayChanged(code) ->
-      update_create_field(model:, field: "away", value: code)
-
-    CreateSubmitted ->
-      case model {
-        Loaded(data) -> #(
-          model,
-          create_game(
-            db:,
-            home_code: data.create_home,
-            away_code: data.create_away,
-          ),
-        )
-        _ -> #(model, effect.none())
-      }
-
-    GameCreated(game) ->
-      case model {
-        Loaded(data) -> #(
-          Loaded(
-            LoadedData(
-              ..data,
-              games: [game, ..data.games],
-              create_home: "",
-              create_away: "",
-              error: None,
-            ),
-          ),
-          effect.none(),
-        )
-        _ -> #(model, effect.none())
-      }
-
-    CreateFailed(reason) -> set_error(model, reason)
 
     ScoreSubmitted(game_id, home_score, away_score, period) ->
       case home_score < 0 || away_score < 0 {
@@ -182,7 +127,7 @@ pub fn view(model: Model) -> Element(Message) {
         html.text("Failed to load score desk."),
       ])
     Loaded(data) ->
-      html.main([attribute.class("layout")], [
+      html.main([], [
         html.section([attribute.class("panel")], [
           ui.section_head("Score desk", ""),
           case data.games {
@@ -194,16 +139,6 @@ pub fn view(model: Model) -> Element(Message) {
                 list.map(data.games, render_game_card),
               )
           },
-        ]),
-        html.aside([attribute.class("panel admin-tools")], [
-          html.h2([], [html.text("Create game")]),
-          html.div([attribute.class("toolbar")], [
-            render_team_code_input("Home", data.create_home, CreateHomeChanged),
-            render_team_code_input("Away", data.create_away, CreateAwayChanged),
-            html.button([event.on("click", decode.success(CreateSubmitted))], [
-              html.text("Create"),
-            ]),
-          ]),
           case data.error {
             Some(msg) -> html.p([attribute.class("muted")], [html.text(msg)])
             None -> html.text("")
@@ -318,26 +253,6 @@ fn admin_badge(game: AdminGame) -> Element(Message) {
   }
 }
 
-fn render_team_code_input(
-  placeholder: String,
-  value: String,
-  msg: fn(String) -> Message,
-) -> Element(Message) {
-  html.input([
-    attribute.type_("text"),
-    attribute.placeholder(placeholder),
-    attribute.value(value),
-    server_component.include(
-      event.on(
-        "change",
-        decode.at(["target", "value"], decode.string)
-          |> decode.map(msg),
-      ),
-      ["target.value"],
-    ),
-  ])
-}
-
 //
 // Public data helpers (callable from effects and tests)
 //
@@ -379,37 +294,6 @@ pub fn list_teams_data(db: Connection) -> Result(List(TeamInfo), Nil) {
       io.println_error("admin: list teams failed: " <> string.inspect(e))
       Error(Nil)
     }
-  }
-}
-
-pub fn create_game_data(
-  db db: Connection,
-  home_code home_code: String,
-  away_code away_code: String,
-) -> Result(AdminGame, MutationError) {
-  let home = string.trim(home_code) |> string.uppercase
-  let away = string.trim(away_code) |> string.uppercase
-  case home == "" || away == "" {
-    True -> Error(EmptyTeamCode)
-    _ ->
-      case home == away {
-        True -> Error(SameTeam)
-        _ ->
-          case games_sql.create_game(db, home, away) {
-            Ok([row]) ->
-              Ok(AdminGame(
-                id: row.id,
-                home_code: row.home_code,
-                away_code: row.away_code,
-                home_score: row.home_score,
-                away_score: row.away_score,
-                period: row.period,
-                is_final: row.final != 0,
-              ))
-            Ok(_) -> Error(DbError(reason: "Game was not created"))
-            Error(e) -> Error(DbError(reason: string.inspect(e)))
-          }
-      }
   }
 }
 
@@ -477,19 +361,6 @@ fn load_games_and_teams(db: Connection) -> Effect(Message) {
   })
 }
 
-fn create_game(
-  db db: Connection,
-  home_code home_code: String,
-  away_code away_code: String,
-) -> Effect(Message) {
-  effect.from(fn(dispatch) {
-    case create_game_data(db:, home_code:, away_code:) {
-      Ok(game) -> dispatch(GameCreated(game))
-      Error(err) -> dispatch(CreateFailed(mutation_error_to_string(err)))
-    }
-  })
-}
-
 fn update_score(
   db db: Connection,
   game_id game_id: Int,
@@ -520,30 +391,6 @@ fn mark_final(db db: Connection, game_id game_id: Int) -> Effect(Message) {
 // Helpers
 //
 
-fn update_create_field(
-  model model: Model,
-  field field: String,
-  value value: String,
-) -> #(Model, Effect(Message)) {
-  case model {
-    Loaded(data) -> {
-      let norm = string.trim(value) |> string.uppercase
-      case field {
-        "home" -> #(
-          Loaded(LoadedData(..data, create_home: norm, error: None)),
-          effect.none(),
-        )
-        "away" -> #(
-          Loaded(LoadedData(..data, create_away: norm, error: None)),
-          effect.none(),
-        )
-        _ -> #(model, effect.none())
-      }
-    }
-    _ -> #(model, effect.none())
-  }
-}
-
 pub fn handle_broadcast(
   model model: Model,
   message message: Broadcast,
@@ -564,29 +411,7 @@ pub fn handle_broadcast(
       ),
       effect.none(),
     )
-    Loaded(data), broadcast.GameCreated(live) -> {
-      let game = live_to_admin_game(live)
-      #(
-        Loaded(
-          LoadedData(..data, games: upsert_game(data.games, game), error: None),
-        ),
-        effect.none(),
-      )
-    }
     _, _ -> #(model, effect.none())
-  }
-}
-
-fn upsert_game(games: List(AdminGame), game: AdminGame) -> List(AdminGame) {
-  case list.any(games, fn(g) { g.id == game.id }) {
-    True ->
-      list.map(games, fn(g) {
-        case g.id == game.id {
-          True -> game
-          False -> g
-        }
-      })
-    False -> [game, ..games]
   }
 }
 

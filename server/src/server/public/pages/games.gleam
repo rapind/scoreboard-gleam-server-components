@@ -9,7 +9,7 @@ import lustre/element.{type Element}
 import lustre/element/html
 import server/broadcast.{
   type Broadcast, type BroadcastSubscription, type LiveGame, AllGames,
-  GameCreated, GameUpdated,
+  GameUpdated,
 }
 import server/ui
 import sqlight.{type Connection}
@@ -122,16 +122,6 @@ pub fn handle_broadcast(
   message message: Broadcast,
 ) -> #(Model, Effect(Message)) {
   case model, message {
-    Loaded(games), GameCreated(game) -> {
-      let summary = live_to_summary(game)
-      case list.any(games, fn(g) { g.id == summary.id }) {
-        True -> #(
-          Loaded(games: replace_game_in_list(games, summary)),
-          effect.none(),
-        )
-        False -> #(Loaded(games: [summary, ..games]), effect.none())
-      }
-    }
     Loaded(games), GameUpdated(game) -> #(
       Loaded(games: replace_game_in_list(games, live_to_summary(game))),
       effect.none(),

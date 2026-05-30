@@ -10,8 +10,7 @@ import lustre/effect.{type Effect}
 import lustre/element.{type Element}
 import lustre/element/html
 import server/broadcast.{
-  type Broadcast, type BroadcastSubscription, type LiveGame, GameCreated,
-  GameUpdated,
+  type Broadcast, type BroadcastSubscription, type LiveGame, GameUpdated,
 }
 import server/ui
 import sqlight.{type Connection}
@@ -228,21 +227,6 @@ pub fn handle_broadcast(
         )
         False -> #(model, effect.none())
       }
-    Loaded(team, games), GameCreated(live) ->
-      case live.home_code == team.code || live.away_code == team.code {
-        True ->
-          case list.any(games, fn(g) { g.id == live.id }) {
-            True -> #(
-              Loaded(team:, games: replace_team_game(games:, live:)),
-              effect.none(),
-            )
-            False -> #(
-              Loaded(team:, games: prepend_team_game(games:, live:)),
-              effect.none(),
-            )
-          }
-        False -> #(model, effect.none())
-      }
     _, _ -> #(model, effect.none())
   }
 }
@@ -257,13 +241,6 @@ fn replace_team_game(
       False -> g
     }
   })
-}
-
-fn prepend_team_game(
-  games games: List(TeamGame),
-  live live: LiveGame,
-) -> List(TeamGame) {
-  [live_to_team_game(live), ..games]
 }
 
 fn live_to_team_game(live: LiveGame) -> TeamGame {

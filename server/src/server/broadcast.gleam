@@ -23,7 +23,6 @@ pub type LiveGame {
 }
 
 pub type Broadcast {
-  GameCreated(game: LiveGame)
   GameUpdated(game: LiveGame)
 }
 
@@ -52,17 +51,12 @@ pub fn matches(
   }
 }
 
-/// Match a subscription against a full broadcast.
-/// `FinalizedGames` only matches `GameUpdated` broadcasts (not `GameCreated`).
 pub fn matches_broadcast(
   subscription subscription: BroadcastSubscription,
   broadcast broadcast: Broadcast,
 ) -> Bool {
-  case broadcast, subscription {
-    GameCreated(_game), FinalizedGames -> False
-    GameCreated(game), _ -> matches(subscription:, game:)
-    GameUpdated(game), _ -> matches(subscription:, game:)
-  }
+  let GameUpdated(game) = broadcast
+  matches(subscription:, game:)
 }
 
 pub fn matches_any(

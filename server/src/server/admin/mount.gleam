@@ -89,17 +89,17 @@ fn explainer(route: Route) -> element.Element(Message) {
   case route {
     AdminGames ->
       ui.page_explainer("What this page exercises", [
-        "Route: generated from the admin Mount file path for /admin/games.",
-        "Load: queries admin games and teams data via SQL during page init.",
-        "Events: CreateGame, ScoreUpdated, and GameFinalized mutations use server-component effects.",
-        "Broadcast: publishes GameCreated and GameUpdated events to public pages.",
-        "Fanout: another admin tab running the same page patches the same score cards.",
+        "Route: the admin server component mounts at /admin/games after the session cookie is accepted.",
+        "Load: the score desk loads editable games and team lookup data from SQLite.",
+        "Mutations: score and final-state changes run on the server and return updated admin models.",
+        "Broadcast: successful mutations publish game events to public pages and other admin tabs.",
+        "Fanout: open score desks subscribe to all games so another tab patches the same cards.",
       ])
     NotFound ->
       ui.page_explainer("What this page exercises", [
-        "Route: falls through the generated admin router to NotFound.",
-        "Load: no page data is loaded.",
-        "Broadcast: no subscription is registered for this route.",
+        "Route: unmatched admin paths render the Not Found state inside the admin mount.",
+        "Load: no admin data is queried for this state.",
+        "Live updates: no broadcast subscription is needed for this state.",
       ])
   }
 }
@@ -164,14 +164,6 @@ fn publish_if_mutation(
       broadcast.publish(
         registry:,
         broadcast: broadcast.GameUpdated(game: games_page.admin_game_to_live(
-          game,
-          teams,
-        )),
-      )
-    games_page.GameCreated(game) ->
-      broadcast.publish(
-        registry:,
-        broadcast: broadcast.GameCreated(game: games_page.admin_game_to_live(
           game,
           teams,
         )),

@@ -218,46 +218,46 @@ fn explainer(route: Route) -> Element(Message) {
   case route {
     Games ->
       ui.page_explainer("What this page exercises", [
-        "Route: generated from the public Mount file path for /games.",
-        "Load: queries games data via SQL during page init.",
-        "Broadcast: receives GameCreated and GameUpdated events from the admin.",
-        "Fanout: score updates patch visible game cards without a reload.",
-        "Navigation: team and detail links use the generated public routes.",
+        "Route: the public server component mounts at /games and keeps its path in sync with browser navigation.",
+        "Load: the first render loads the game list from SQLite through the server-side model.",
+        "Live updates: the page subscribes to every game broadcast and patches cards when scores change.",
+        "Navigation: team and detail links stay inside the same WebSocket-backed public mount.",
       ])
     GamesId(id) ->
       ui.page_explainer("What this page exercises", [
-        "Route: generated from the public Mount file path for /games/:id.",
-        "Load: parses " <> id <> " and loads game detail from the database.",
-        "Broadcast: receives GameUpdated events for this specific game.",
-        "Fanout: score updates for this game patch the detail view score and status.",
+        "Route: the public mount parses game id " <> id <> " from /games/:id.",
+        "Load: the server component loads the selected game detail from SQLite.",
+        "Live updates: the route subscribes to this game before the load finishes, then refines the subscription after the model is loaded.",
+        "Render: score and status changes patch the open detail view without a page reload.",
       ])
     Standings ->
       ui.page_explainer("What this page exercises", [
-        "Route: generated from the public Mount file path for /standings.",
-        "Load: queries standings data via SQL during page init.",
-        "Broadcast: receives AllGames event; reloads standings on any game change.",
-        "Fanout: any game update triggers a fresh standings query to keep aggregate stats current.",
+        "Route: the public server component serves /standings inside the shared public shell.",
+        "Load: standings are calculated from SQLite on the server when the route loads.",
+        "Live updates: any game broadcast causes the standings model to reload from the database.",
+        "Aggregates: wins, losses, points for, and points against stay consistent with finalized game state.",
       ])
     Team(slug) ->
       ui.page_explainer("What this page exercises", [
-        "Route: generated from the public Mount file path for /teams/:slug.",
-        "Load: queries team details and related games for " <> slug <> ".",
-        "Broadcast: receives GameCreated and GameUpdated events for this team.",
-        "Fanout: the subscription only receives events for games involving this team.",
-        "Stats: game updates patch recent games immediately plus trigger a DB reload for aggregate stats.",
+        "Route: the public mount uses team slug "
+          <> slug
+          <> " from /teams/:slug.",
+        "Load: the server component loads the team record and recent games from SQLite.",
+        "Live updates: the route subscribes by team slug while loading, then by team code once the team is known.",
+        "Render: game cards patch immediately, and aggregate team stats reload from the database.",
       ])
     SignIn ->
       ui.page_explainer("What this page exercises", [
-        "Route: public-owned sign-in page at /sign_in.",
-        "Load: renders the sign-in form without a WebSocket connection.",
-        "Form: submits to /sign_in via HTTP POST.",
-        "Session: successful sign-in sets a session cookie and redirects to /admin.",
+        "Route: /sign_in is a public server-component page wrapped in the same public shell.",
+        "Form: sign-in submits through a normal HTTP POST instead of a WebSocket message.",
+        "Session: the server validates the demo code, sets the encrypted session cookie, then redirects to /admin.",
+        "Theme: the device theme cookie keeps the sign-in form in sync with the rest of the app.",
       ])
     NotFound ->
       ui.page_explainer("What this page exercises", [
-        "Route: falls through the generated public router to NotFound.",
-        "Load: no page data is loaded.",
-        "Broadcast: no subscription is registered for this route.",
+        "Route: unmatched public paths render the Not Found state inside the public mount.",
+        "Load: no page-specific database query runs.",
+        "Live updates: the mount does not keep a broadcast subscription for this state.",
       ])
   }
 }

@@ -134,16 +134,6 @@ pub fn matches_any_returns_false_when_none_match_test() -> Nil {
 // Page handle_broadcast tests
 //
 
-pub fn games_list_broadcast_appends_created_games_test() -> Nil {
-  let loaded = games.Loaded(games: [])
-  let #(model, _) =
-    games.handle_broadcast(loaded, broadcast.GameCreated(tor_mtl_game()))
-  case model {
-    games.Loaded(g) -> should.equal(list.length(g), 1)
-    _ -> panic as "expected Loaded"
-  }
-}
-
 pub fn games_list_broadcast_replaces_updated_games_test() -> Nil {
   let old =
     games.GameSummary(
@@ -216,80 +206,6 @@ pub fn game_detail_broadcast_ignores_non_matching_game_test() -> Nil {
   }
 }
 
-pub fn team_page_broadcast_appends_involving_created_test() -> Nil {
-  let loaded =
-    team_page.Loaded(
-      team: team_page.TeamDetail(
-        code: "TOR",
-        name: "Toronto Towers",
-        slug: "toronto-towers",
-        wins: 2,
-        losses: 1,
-        points_for: 15,
-        points_against: 8,
-      ),
-      games: [],
-    )
-  let #(model, _) =
-    team_page.handle_broadcast(loaded, broadcast.GameCreated(tor_mtl_game()))
-  case model {
-    team_page.Loaded(team: _, games:) -> should.equal(list.length(games), 1)
-    _ -> panic as "expected Loaded"
-  }
-}
-
-pub fn team_page_gamecreated_upserts_existing_game_test() -> Nil {
-  let existing =
-    team_page.TeamGame(
-      id: 42,
-      home_name: "Toronto Towers",
-      home_slug: "toronto-towers",
-      away_name: "Montreal Meteors",
-      away_slug: "montreal-meteors",
-      home_score: 1,
-      away_score: 0,
-      period: "1st",
-      is_final: False,
-    )
-  let loaded =
-    team_page.Loaded(
-      team: team_page.TeamDetail(
-        code: "TOR",
-        name: "Toronto Towers",
-        slug: "toronto-towers",
-        wins: 2,
-        losses: 1,
-        points_for: 15,
-        points_against: 8,
-      ),
-      games: [existing],
-    )
-  // GameCreated with same id → should replace, not duplicate
-  let #(model, _) =
-    team_page.handle_broadcast(loaded, broadcast.GameCreated(tor_mtl_game()))
-  case model {
-    team_page.Loaded(team: _, games:) -> {
-      should.equal(list.length(games), 1)
-      let assert Ok(first) = list.first(games)
-      should.equal(first.home_score, 4)
-      should.equal(first.away_score, 2)
-    }
-    _ -> panic as "expected Loaded"
-  }
-}
-
-pub fn admin_game_created_publishes_through_registry_test() -> Nil {
-  let registry = broadcast.spawn_registry()
-  let subject = process.new_subject()
-  broadcast.subscribe(registry:, subject:, subscriptions: [broadcast.AllGames])
-  broadcast.publish(registry:, broadcast: broadcast.GameCreated(tor_mtl_game()))
-
-  case process.receive(from: subject, within: 1000) {
-    Ok(broadcast.GameCreated(game)) -> should.equal(game.home_code, "TOR")
-    _ -> panic as "expected GameCreated"
-  }
-}
-
 pub fn admin_game_updated_publishes_through_registry_test() -> Nil {
   let registry = broadcast.spawn_registry()
   let subject = process.new_subject()
@@ -302,16 +218,6 @@ pub fn admin_game_updated_publishes_through_registry_test() -> Nil {
   }
 }
 
-pub fn matches_broadcast_finalized_games_rejects_created_test() -> Nil {
-  should.equal(
-    broadcast.matches_broadcast(
-      broadcast.FinalizedGames,
-      broadcast.GameCreated(finalized_game()),
-    ),
-    False,
-  )
-}
-
 pub fn matches_broadcast_finalized_games_accepts_updated_final_test() -> Nil {
   should.equal(
     broadcast.matches_broadcast(
@@ -320,44 +226,6 @@ pub fn matches_broadcast_finalized_games_accepts_updated_final_test() -> Nil {
     ),
     True,
   )
-}
-
-pub fn admin_mount_publishes_after_game_created_test() -> Nil {
-  let assert Ok(db) = test_db.setup()
-  let registry = broadcast.spawn_registry()
-  let subject = process.new_subject()
-  broadcast.subscribe(registry:, subject:, subscriptions: [broadcast.AllGames])
-  let app = admin_mount.app(db, registry)
-
-  let #(model, _effect) = app.init("/admin")
-  let assert Ok(teams) = admin_page.list_teams_data(db)
-  let assert Ok(games) = admin_page.list_admin_games_data(db:)
-  let #(loaded, _) =
-    app.update(
-      model,
-      admin_mount.AdminGamesMsg(admin_page.GamesLoaded(games:, teams:)),
-    )
-
-  let #(_, _) =
-    app.update(
-      loaded,
-      admin_mount.AdminGamesMsg(
-        admin_page.GameCreated(admin_page.AdminGame(
-          id: 100,
-          home_code: "TOR",
-          away_code: "VAN",
-          home_score: 0,
-          away_score: 0,
-          period: "Scheduled",
-          is_final: False,
-        )),
-      ),
-    )
-
-  case process.receive(from: subject, within: 1000) {
-    Ok(broadcast.GameCreated(game)) -> should.equal(game.id, 100)
-    _ -> panic as "expected broadcast from admin mount"
-  }
 }
 
 pub fn admin_mount_publishes_after_score_updated_test() -> Nil {
