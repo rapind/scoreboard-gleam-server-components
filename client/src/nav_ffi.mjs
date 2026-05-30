@@ -130,13 +130,36 @@ function wireThemeSwitch(input) {
 }
 
 function applyTheme(dark) {
-  document.documentElement.dataset.theme = dark ? "dark" : "light";
+  const theme = dark ? "dark" : "light";
+  document.documentElement.dataset.theme = theme;
+  document.querySelectorAll("lustre-server-component").forEach((component) => {
+    component.dataset.theme = theme;
+    if (component.dataset.shell === "admin" && dark) {
+      component.style.setProperty("--score-button-bg", "#2f6fbd");
+    } else {
+      component.style.removeProperty("--score-button-bg");
+    }
+    syncAdminScoreControls(component, dark);
+  });
   findThemeSwitches().forEach((cb) => { cb.checked = dark; });
   document.querySelectorAll(".dark-mode-toggle").forEach((btn) => {
     const label = dark ? "Light" : "Dark";
     btn.textContent = label;
     btn.setAttribute("data-theme-label", label);
     btn.setAttribute("aria-label", "Toggle " + label + " mode");
+  });
+}
+
+function syncAdminScoreControls(component, dark) {
+  if (component.dataset.shell !== "admin" || !component.shadowRoot) return;
+  component.shadowRoot.querySelectorAll(".score-control").forEach((button) => {
+    if (dark) {
+      button.style.backgroundColor = "#2f6fbd";
+      button.style.color = "#ffffff";
+    } else {
+      button.style.removeProperty("background-color");
+      button.style.removeProperty("color");
+    }
   });
 }
 

@@ -2,6 +2,7 @@ import generated/routes/public.{
   type Route, Games, GamesId, NotFound, SignIn, Standings, Team,
 }
 import gleam/erlang/process
+import gleam/int
 import gleam/option.{type Option, None, Some}
 import lustre
 import lustre/attribute
@@ -81,7 +82,7 @@ fn init(
     load_route(db:, route:, raw_path: initial_path, can_access_admin:)
   // Create the single persistent subject via server_component.select.
   // All future subscription changes reuse this subject's registry entry.
-  let sub_effect = subscribe_effect(registry, model.current_page)
+  let sub_effect = subscribe_effect(registry:, route:)
   #(model, effect.batch([page_effect, sub_effect]))
 }
 
@@ -96,11 +97,11 @@ fn update(
       handle_broadcast_for_page(db:, model:, broadcast:)
 
     StoreSubject(subject) -> {
-      broadcast.subscribe(
-        registry:,
-        subject:,
-        subscriptions: page_subscriptions(model.current_page),
-      )
+      let subscriptions = page_subscriptions(model.current_page)
+      case subscriptions {
+        [] -> Nil
+        _ -> broadcast.subscribe(registry:, subject:, subscriptions:)
+      }
       #(Model(..model, sub_subject: Some(subject)), effect.none())
     }
 
@@ -119,11 +120,11 @@ fn update(
           broadcast.subscribe(
             registry:,
             subject: sub,
-            subscriptions: page_subscriptions(new_model.current_page),
+            subscriptions: route_subscriptions(route),
           )
         None -> Nil
       }
-      #(new_model, page_effect)
+      #(Model(..new_model, sub_subject: model.sub_subject), page_effect)
     }
 
     GamesPageMsg(inner) ->
@@ -366,10 +367,29 @@ fn handle_broadcast_for_page(
   }
 }
 
-fn subscribe_effect(registry: Registry, page: Page) -> Effect(Message) {
-  let subs = page_subscriptions(page)
+fn route_subscriptions(route: Route) -> List(BroadcastSubscription) {
+  case route {
+    Games | Standings -> [broadcast.AllGames]
+    GamesId(id) ->
+      case int.parse(id) {
+        Ok(game_id) -> [broadcast.ExactGame(id: game_id)]
+        Error(Nil) -> []
+      }
+    Team(slug) -> [broadcast.TeamSlug(slug: slug)]
+    SignIn | NotFound -> []
+  }
+}
+
+fn subscribe_effect(
+  registry registry: Registry,
+  route route: Route,
+) -> Effect(Message) {
+  let subscriptions = route_subscriptions(route)
   server_component.select(fn(dispatch, subject) {
-    broadcast.subscribe(registry:, subject:, subscriptions: subs)
+    // Use route facts for the first registration. Page models that start Loading do not
+    // know their precise subscription yet, and a later selector registration can arrive
+    // after the loaded-page registration.
+    broadcast.subscribe(registry:, subject:, subscriptions:)
     dispatch(StoreSubject(subject))
     process.new_selector()
     |> process.select(for: subject)

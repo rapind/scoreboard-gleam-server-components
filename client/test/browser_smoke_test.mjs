@@ -600,6 +600,12 @@ async function testCssComputedStyles(browserInstance) {
 
   // 3. Score-control button background in dark mode.
   // Admin dark action is --score-action = #2f6fbd = rgb(47, 111, 189).
+  await adminPage.waitForFunction(() => {
+    const host = document.querySelector("lustre-server-component");
+    const root = host?.shadowRoot;
+    const btn = root?.querySelector("button.score-control");
+    return btn && getComputedStyle(btn).backgroundColor === "rgb(47, 111, 189)";
+  });
   const scoreCtrlBg = await adminPage.evaluate(() => {
     const host = document.querySelector("lustre-server-component");
     const root = host?.shadowRoot;

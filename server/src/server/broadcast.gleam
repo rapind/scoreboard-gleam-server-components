@@ -30,6 +30,7 @@ pub type Broadcast {
 pub type BroadcastSubscription {
   ExactGame(id: Int)
   TeamInvolved(code: String)
+  TeamSlug(slug: String)
   FinalizedGames
   AllGames
 }
@@ -45,6 +46,7 @@ pub fn matches(
   case subscription {
     ExactGame(id:) -> game.id == id
     TeamInvolved(code:) -> game.home_code == code || game.away_code == code
+    TeamSlug(slug:) -> game.home_slug == slug || game.away_slug == slug
     FinalizedGames -> game.is_final
     AllGames -> True
   }

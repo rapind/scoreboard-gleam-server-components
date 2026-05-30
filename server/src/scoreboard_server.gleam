@@ -231,6 +231,7 @@ fn serve_public_document(
             server_component.route(route),
             attribute.attribute("path", path),
             attribute.attribute("data-shell", "public"),
+            attribute.attribute("data-theme", theme),
             server_component.method(server_component.WebSocket),
           ],
           [],
@@ -300,6 +301,7 @@ fn serve_admin_document(
             server_component.route(route),
             attribute.attribute("path", path),
             attribute.attribute("data-shell", "admin"),
+            attribute.attribute("data-theme", theme),
             server_component.method(server_component.WebSocket),
           ],
           [],
@@ -356,6 +358,7 @@ const scoreboard_css = "
   --score-gold: #f0bd56;
   --score-action: #2f6fbd;
   --score-action-foreground: #ffffff;
+  --score-button-bg: #2f6fbd;
 }
 
 body {
@@ -381,6 +384,10 @@ lustre-server-component {
   --score-button-bg: var(--score-action);
 }
 
+:host([data-shell=\"admin\"][data-theme=\"dark\"]) {
+  --score-button-bg: #2f6fbd;
+}
+
 :host-context(html[data-theme=\"dark\"]) {
   color-scheme: dark;
   --score-ink: #e9eef6;
@@ -394,6 +401,7 @@ lustre-server-component {
   --score-gold: #f0bd56;
   --score-action: #2f6fbd;
   --score-action-foreground: #ffffff;
+  --score-button-bg: #2f6fbd;
 }
 
 .scoreboard-app {
@@ -722,10 +730,20 @@ button, .button-link {
   color: var(--score-action-foreground);
 }
 
-:host-context(html[data-theme=\"dark\"]):host([data-shell=\"admin\"]) button:not(.secondary),
-:host-context(html[data-theme=\"dark\"]):host([data-shell=\"admin\"]) .button-link:not(.secondary),
 :host-context(html[data-theme=\"dark\"]) .admin-shell button:not(.secondary),
 :host-context(html[data-theme=\"dark\"]) .admin-shell .button-link:not(.secondary) {
+  background: #2f6fbd;
+  background-color: #2f6fbd;
+  color: #ffffff;
+}
+
+:host-context(html[data-theme=\"dark\"]) .score-control {
+  background: #2f6fbd;
+  background-color: #2f6fbd;
+  color: #ffffff;
+}
+
+:host([data-theme=\"dark\"]) .score-control {
   background: #2f6fbd;
   background-color: #2f6fbd;
   color: #ffffff;

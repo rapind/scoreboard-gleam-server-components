@@ -80,6 +80,27 @@ pub fn team_involved_rejects_uninvolved_team_test() -> Nil {
   )
 }
 
+pub fn team_slug_matches_home_team_test() -> Nil {
+  should.equal(
+    broadcast.matches(broadcast.TeamSlug("toronto-towers"), tor_mtl_game()),
+    True,
+  )
+}
+
+pub fn team_slug_matches_away_team_test() -> Nil {
+  should.equal(
+    broadcast.matches(broadcast.TeamSlug("montreal-meteors"), tor_mtl_game()),
+    True,
+  )
+}
+
+pub fn team_slug_rejects_uninvolved_team_test() -> Nil {
+  should.equal(
+    broadcast.matches(broadcast.TeamSlug("vancouver-voyagers"), tor_mtl_game()),
+    False,
+  )
+}
+
 pub fn finalized_games_matches_finalized_test() -> Nil {
   should.equal(
     broadcast.matches(broadcast.FinalizedGames, finalized_game()),
@@ -492,6 +513,42 @@ pub fn store_subject_subscribes_current_loaded_team_page_test() -> Nil {
     Ok(broadcast.GameUpdated(game)) -> should.equal(game.home_code, "TOR")
     _ -> panic as "expected current team page subscription"
   }
+}
+
+pub fn store_subject_keeps_route_subscription_while_team_page_loads_test() -> Nil {
+  let assert Ok(db) = test_db.setup()
+  let registry = broadcast.spawn_registry()
+  let app = mount.app(db, registry, can_access_admin: False)
+
+  let #(model, _) = app.init("/teams/toronto-towers")
+  let subject = process.new_subject()
+  broadcast.subscribe(registry:, subject:, subscriptions: [
+    broadcast.TeamSlug("toronto-towers"),
+  ])
+  let #(_, _) = app.update(model, mount.StoreSubject(subject))
+
+  broadcast.publish(registry:, broadcast: broadcast.GameUpdated(tor_mtl_game()))
+
+  case process.receive(from: subject, within: 1000) {
+    Ok(broadcast.GameUpdated(game)) ->
+      should.equal(game.home_slug, "toronto-towers")
+    _ ->
+      panic as "expected loading team page route subscription to remain active"
+  }
+}
+
+pub fn path_change_preserves_store_subject_test() -> Nil {
+  let assert Ok(db) = test_db.setup()
+  let registry = broadcast.spawn_registry()
+  let app = mount.app(db, registry, can_access_admin: False)
+
+  let #(model, _) = app.init("/teams/toronto-towers")
+  let subject = process.new_subject()
+  let #(with_subject, _) = app.update(model, mount.StoreSubject(subject))
+  let #(changed, _) =
+    app.update(with_subject, mount.PathChanged("/teams/toronto-towers"))
+
+  should.equal(option.is_some(changed.sub_subject), True)
 }
 
 pub fn invalid_score_produces_local_error_not_published_test() -> Nil {
