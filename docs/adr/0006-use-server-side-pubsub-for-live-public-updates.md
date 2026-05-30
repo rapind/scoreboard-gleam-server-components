@@ -8,7 +8,7 @@ Pages expose subscriptions through a plain page-level function. Subscriptions ar
 
 The public games page subscribes to all game live updates in this baseline because it has no route-level query that narrows the list. Future filtered list pages can expose narrower subscriptions that match their route data.
 
-`GameCreated(game:)` and `GameUpdated(game:)` use the same subscription matching rules. A created game can match an exact game subscription, team involvement, all games, and finalized-games only when the created payload is already final.
+The live-update contract currently has one broadcast event: `GameUpdated(game:)`. The game payload is the resulting committed game state after a score or finalization mutation.
 
 Live interests and live updates are server-side only. Browsers receive the resulting server component runtime patches for their own connection, not raw pubsub topics or payloads.
 
@@ -20,6 +20,4 @@ Broadcasts describe committed data changes only. Attempted actions, validation f
 
 Standings are derived from finalized game updates rather than broadcast as their own live update type.
 
-Compared with the Generated app in `../scoreboard`, this keeps the same game-update interests for public games, public game detail, public team, and admin games pages. It intentionally differs by removing the separate `StandingsUpdated` broadcast; standings pages react to finalized game updates instead. It also adds a live `GameCreated(game:)` update so committed game creation can update other interested runtimes.
-
-`GameCreated(game:)` interests are admin games, public games list, and public team pages for teams in the created game. Public game detail and standings pages do not subscribe to game creation.
+The round-robin schedule is fixed data. Live updates are score and final-state updates for existing games, not schedule creation events. Standings pages react to game updates rather than receiving a separate `StandingsUpdated` broadcast.
