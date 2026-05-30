@@ -8,6 +8,7 @@ import mist
 import scoreboard_server
 import server/auth
 import server/context
+import server/session
 import sqlight
 import support/test_db
 
@@ -15,53 +16,106 @@ import support/test_db
 // Unit tests
 //
 
-pub fn sign_and_verify_session_test() -> Nil {
-  let secret = auth.generate_secret()
-  let signed = auth.sign_session(user_id: 42, secret: secret)
-  let verified = auth.verify_session(signed: signed, secret: secret)
-  should.equal(verified, Ok(42))
+const test_key_b64 = "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+
+fn test_session() -> session.Session {
+  let assert Ok(key) = bit_array.base64_url_decode(test_key_b64)
+  session.new(key)
 }
 
-pub fn verify_session_rejects_tampered_test() -> Nil {
-  let secret = auth.generate_secret()
-  let signed = auth.sign_session(user_id: 42, secret: secret)
-  let verified = auth.verify_session(signed: signed <> "x", secret: secret)
-  should.equal(verified, Error(Nil))
+pub fn encode_and_decode_user_id_test() -> Nil {
+  let sess = test_session()
+  let assert Ok(encoded) = session.encode_user_id(user_id: 42, session: sess)
+  should.equal(session.decode_user_id(encoded, sess), Ok(42))
 }
 
-pub fn verify_session_wrong_secret_test() -> Nil {
-  let secret = auth.generate_secret()
-  let wrong_secret = auth.generate_secret()
-  let signed = auth.sign_session(user_id: 42, secret: secret)
-  let verified = auth.verify_session(signed: signed, secret: wrong_secret)
-  should.equal(verified, Error(Nil))
+pub fn decode_rejects_tampered_test() -> Nil {
+  let sess = test_session()
+  let assert Ok(encoded) = session.encode_user_id(user_id: 42, session: sess)
+  let tampered = encoded <> "x"
+  should.equal(session.decode_user_id(tampered, sess), Error(Nil))
 }
 
-pub fn parse_cookie_header_test() -> Nil {
-  let result =
-    auth.parse_cookie_header("admin_session=abc.def.ghi; other=value")
-  should.equal(list.length(result), 2)
-  should.equal(list.first(result), Ok(#("admin_session", "abc.def.ghi")))
-}
-
-pub fn parse_cookie_header_empty_test() -> Nil {
-  let result = auth.parse_cookie_header("")
-  should.equal(result, [])
-}
-
-pub fn parse_cookie_header_single_test() -> Nil {
-  let result = auth.parse_cookie_header("admin_session=abc.def.ghi")
-  should.equal(list.length(result), 1)
+pub fn decode_wrong_key_test() -> Nil {
+  let sess = test_session()
+  let assert Ok(encoded) = session.encode_user_id(user_id: 42, session: sess)
+  // A different 32-byte key: like the zero key but last byte flipped to 1
+  let other_key = <<
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    1,
+  >>
+  let other_sess = session.new(other_key)
+  should.equal(session.decode_user_id(encoded, other_sess), Error(Nil))
 }
 
 pub fn find_session_test() -> Nil {
-  let cookies = [#("other", "val"), #("admin_session", "signed_val")]
-  should.equal(auth.find_session(cookies), Ok("signed_val"))
+  let cookies = [#("other", "val"), #(session.session_cookie, "encrypted_val")]
+  should.equal(auth.find_session(cookies), Ok("encrypted_val"))
 }
 
 pub fn find_session_missing_test() -> Nil {
   let cookies = [#("other", "val")]
   should.equal(auth.find_session(cookies), Error(Nil))
+}
+
+pub fn find_device_cookie_test() -> Nil {
+  let cookies = [#("other", "val"), #(session.device_cookie, "v=1&dark_mode=1")]
+  should.equal(auth.find_device_cookie(cookies), Ok("v=1&dark_mode=1"))
+}
+
+pub fn find_device_cookie_missing_test() -> Nil {
+  let cookies = [#("other", "val")]
+  should.equal(auth.find_device_cookie(cookies), Error(Nil))
+}
+
+pub fn parse_device_dark_mode_1_test() -> Nil {
+  should.equal(auth.parse_device_dark_mode("v=1&dark_mode=1"), Ok(True))
+}
+
+pub fn parse_device_dark_mode_0_test() -> Nil {
+  should.equal(auth.parse_device_dark_mode("v=1&dark_mode=0"), Ok(False))
+}
+
+pub fn parse_device_dark_mode_missing_test() -> Nil {
+  should.equal(auth.parse_device_dark_mode("v=1"), Error(Nil))
+}
+
+pub fn parse_device_dark_mode_malformed_test() -> Nil {
+  should.equal(auth.parse_device_dark_mode("not-query-format"), Error(Nil))
+}
+
+pub fn parse_device_dark_mode_rejects_wrong_version_test() -> Nil {
+  should.equal(auth.parse_device_dark_mode("v=2&dark_mode=1"), Error(Nil))
 }
 
 pub fn verify_admin_with_admin_user_test() -> Nil {
@@ -91,7 +145,8 @@ pub fn verify_sign_in_code_with_wrong_code_test() -> Nil {
 //
 
 fn production_server(db: sqlight.Connection, port: Int) {
-  let ctx = context.new(db)
+  let assert Ok(key) = bit_array.base64_url_decode(test_key_b64)
+  let ctx = context.new_with_key(db, key)
   let assert Ok(server) =
     mist.new(fn(req) {
       scoreboard_server.handle_request(server_context: ctx, req: req)
@@ -158,7 +213,7 @@ pub fn sign_in_with_valid_code_sets_cookie_test() -> Nil {
   let assert Ok(#(status, headers, _body)) = result
   should.equal(status, 302)
   let cookie = find_header(headers, "set-cookie") |> result.unwrap(or: "")
-  should.equal(string.starts_with(cookie, "admin_session="), True)
+  should.equal(string.starts_with(cookie, session.session_cookie <> "="), True)
 }
 
 pub fn sign_in_with_invalid_code_redirects_test() -> Nil {
@@ -276,7 +331,7 @@ pub fn authorized_ws_admin_succeeds_test() -> Nil {
       "localhost",
       20_019,
       "%2Fadmin",
-      "admin_session",
+      session.session_cookie,
       cookie_value,
     )
   process.send_exit(to: server.pid)

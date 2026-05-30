@@ -40,7 +40,7 @@ pub fn game_detail_not_found_test() -> Nil {
     _ -> panic as "expected RowNotFound for nonexistent game id"
   }
   let rendered = inspect(game_detail.view(after))
-  should.equal(string.contains(rendered, "not found"), True)
+  should.equal(string.contains(rendered, "Not found"), True)
 }
 
 pub fn invalid_game_id_is_not_found_test() -> Nil {
@@ -52,7 +52,7 @@ pub fn invalid_game_id_is_not_found_test() -> Nil {
     _ -> panic as "expected NotFound"
   }
   let rendered = inspect(game_detail.view(model))
-  should.equal(string.contains(rendered, "not found"), True)
+  should.equal(string.contains(rendered, "Not found"), True)
 }
 
 pub fn standings_loads_seeded_data_test() -> Nil {
@@ -89,14 +89,14 @@ pub fn missing_team_is_not_found_test() -> Nil {
     _ -> panic as "expected RowNotFound for nonexistent team slug"
   }
   let rendered = inspect(team_page.view(after))
-  should.equal(string.contains(rendered, "not found"), True)
+  should.equal(string.contains(rendered, "Not found"), True)
 }
 
 pub fn path_change_loads_new_page_test() -> Nil {
   let assert Ok(db) = test_db.setup()
 
   let registry = broadcast.spawn_registry()
-  let app = mount.app(db, registry)
+  let app = mount.app(db, registry, can_access_admin: False)
 
   // Start at / and drive through the load cycle.
   let #(model, _init_effect) = app.init("/")
@@ -129,7 +129,7 @@ pub fn path_change_loads_new_page_test() -> Nil {
     _ -> panic as "expected loaded StandingsPage"
   }
   should.equal(string.contains(rendered, "Toronto Towers"), True)
-  should.equal(string.contains(rendered, "W:"), True)
+  should.equal(string.contains(rendered, "standings-table"), True)
 }
 
 fn inspect(element: element.Element(a)) -> String {

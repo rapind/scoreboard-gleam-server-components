@@ -1,65 +1,58 @@
 import gleam/bit_array
 import gleam/crypto
 import gleam/dynamic/decode
-import gleam/int
 import gleam/list
+import gleam/result
 import gleam/string
+import server/session
 import sqlight.{type Connection}
 
 const secret_key = "scoreboard-demo-secret"
 
-pub fn generate_secret() -> String {
-  crypto.strong_random_bytes(32)
-  |> bit_array.base64_url_encode(False)
+/// Find the _scoreboard_session cookie value from a parsed cookie list.
+pub fn find_session(cookies: List(#(String, String))) -> Result(String, Nil) {
+  list.find_map(cookies, fn(pair: #(String, String)) {
+    case pair.0 {
+      n if n == session.session_cookie -> Ok(pair.1)
+      _ -> Error(Nil)
+    }
+  })
 }
 
-pub fn sign_session(user_id user_id: Int, secret secret: String) -> String {
-  let user_id_bytes = bit_array.from_string(int.to_string(user_id))
-  crypto.sign_message(
-    user_id_bytes,
-    bit_array.from_string(secret),
-    crypto.Sha256,
-  )
+/// Find the _scoreboard_device cookie value from a parsed cookie list.
+pub fn find_device_cookie(
+  cookies: List(#(String, String)),
+) -> Result(String, Nil) {
+  list.find_map(cookies, fn(pair: #(String, String)) {
+    case pair.0 {
+      n if n == session.device_cookie -> Ok(pair.1)
+      _ -> Error(Nil)
+    }
+  })
 }
 
-pub fn verify_session(
-  signed signed: String,
-  secret secret: String,
-) -> Result(Int, Nil) {
-  case crypto.verify_signed_message(signed, bit_array.from_string(secret)) {
-    Ok(payload) -> {
-      case bit_array.to_string(payload) {
-        Ok(str) ->
-          case int.parse(str) {
-            Ok(id) -> Ok(id)
-            Error(Nil) -> Error(Nil)
+/// Determine dark mode preference from a parsed device cookie value.
+/// Returns True for dark, False for light, or None if not present.
+pub fn parse_device_dark_mode(device_value: String) -> Result(Bool, Nil) {
+  use pairs <- result.try(session.parse_query(device_value))
+  case session.require_version(pairs) {
+    Ok(Nil) -> {
+      use #(_, dark_str) <- result.try(
+        list.find_map(pairs, fn(p) {
+          case p.0 {
+            "dark_mode" -> Ok(p)
+            _ -> Error(Nil)
           }
-        Error(Nil) -> Error(Nil)
+        }),
+      )
+      case dark_str {
+        "1" -> Ok(True)
+        "0" -> Ok(False)
+        _ -> Error(Nil)
       }
     }
     Error(Nil) -> Error(Nil)
   }
-}
-
-pub fn parse_cookie_header(header: String) -> List(#(String, String)) {
-  header
-  |> string.split(";")
-  |> list.map(string.trim)
-  |> list.filter_map(fn(pair: String) {
-    case string.split(pair, "=") {
-      [key, value, ..] -> Ok(#(key, value))
-      _ -> Error(Nil)
-    }
-  })
-}
-
-pub fn find_session(cookies: List(#(String, String))) -> Result(String, Nil) {
-  list.find_map(cookies, fn(pair: #(String, String)) {
-    case pair.0 {
-      "admin_session" -> Ok(pair.1)
-      _ -> Error(Nil)
-    }
-  })
 }
 
 pub fn verify_sign_in_code(

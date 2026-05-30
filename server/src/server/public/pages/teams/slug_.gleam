@@ -5,6 +5,7 @@ import gleam/io
 import gleam/list
 import gleam/option
 import gleam/string
+import lustre/attribute
 import lustre/effect.{type Effect}
 import lustre/element.{type Element}
 import lustre/element/html
@@ -12,6 +13,7 @@ import server/broadcast.{
   type Broadcast, type BroadcastSubscription, type LiveGame, GameCreated,
   GameUpdated,
 }
+import server/ui
 import sqlight.{type Connection}
 
 pub type Model {
@@ -22,7 +24,15 @@ pub type Model {
 }
 
 pub type TeamDetail {
-  TeamDetail(code: String, name: String, slug: String)
+  TeamDetail(
+    code: String,
+    name: String,
+    slug: String,
+    wins: Int,
+    losses: Int,
+    points_for: Int,
+    points_against: Int,
+  )
 }
 
 pub type LoadError {
@@ -33,10 +43,14 @@ pub type LoadError {
 pub type TeamGame {
   TeamGame(
     id: Int,
-    opponent_name: String,
-    opponent_slug: String,
-    score: String,
+    home_name: String,
+    home_slug: String,
+    away_name: String,
+    away_slug: String,
+    home_score: Int,
+    away_score: Int,
     period: String,
+    is_final: Bool,
   )
 }
 
@@ -47,7 +61,17 @@ pub type Message {
 }
 
 pub fn init(db db: Connection, slug slug: String) -> #(Model, Effect(Message)) {
-  #(Loading, load_team(db, slug))
+  #(Loading, reload(db:, slug:))
+}
+
+pub fn reload(db db: Connection, slug slug: String) -> Effect(Message) {
+  effect.from(fn(dispatch) {
+    case load_team_data(db:, slug:) {
+      Ok(#(team, games)) -> dispatch(LoadedTeam(team:, games:))
+      Error(RowNotFound) -> dispatch(TeamNotFound)
+      Error(DatabaseError) -> dispatch(LoadFailed)
+    }
+  })
 }
 
 pub fn load_team_data(
@@ -57,9 +81,18 @@ pub fn load_team_data(
   case teams_sql.get_team_by_slug(db, slug) {
     Ok([row, ..]) -> {
       let code = option.unwrap(row.code, "")
-      let team = TeamDetail(code:, name: row.name, slug: row.slug)
+      let team =
+        TeamDetail(
+          code:,
+          name: row.name,
+          slug: row.slug,
+          wins: row.wins,
+          losses: row.losses,
+          points_for: row.points_for,
+          points_against: row.points_against,
+        )
       case games_sql.list_public_games(db, code) {
-        Ok(rows) -> Ok(#(team, list.map(rows, row_to_team_game(code, _))))
+        Ok(rows) -> Ok(#(team, list.map(rows, row_to_team_game)))
         Error(e) -> {
           io.println_error(
             "Failed to load games for team: " <> string.inspect(e),
@@ -86,24 +119,92 @@ pub fn update(_model: Model, msg: Message) -> #(Model, Effect(Message)) {
 
 pub fn view(model: Model) -> Element(Message) {
   case model {
-    Loading -> html.div([], [html.text("Loading team...")])
-    NotFound -> html.div([], [html.text("Team not found.")])
-    Failed -> html.div([], [html.text("Failed to load team.")])
+    Loading ->
+      html.main([], [
+        html.section([attribute.class("panel")], [
+          ui.section_head("Team detail", ""),
+          html.p([attribute.class("muted")], [html.text("Loading team...")]),
+        ]),
+      ])
+    NotFound -> ui.not_found_view()
+    Failed ->
+      html.main([], [
+        html.section([attribute.class("panel")], [
+          ui.section_head("Team detail", ""),
+          html.p([attribute.class("muted")], [html.text("Failed to load team.")]),
+        ]),
+      ])
     Loaded(team, games) -> render_team(team, games)
   }
 }
 
 fn render_team(team: TeamDetail, games: List(TeamGame)) -> Element(Message) {
-  html.div([], [
-    html.h1([], [html.text(team.name)]),
-    html.h2([], [html.text("Recent Games")]),
-    html.div([], list.map(games, render_team_game)),
+  html.main([], [
+    html.section([attribute.class("panel")], [
+      ui.section_head(team.name, ""),
+      html.article([attribute.class("card team-record-card")], [
+        html.header([attribute.class("team-record-title")], [
+          html.strong([], [html.text(team.code)]),
+          html.text(" · " <> team.name),
+        ]),
+        html.dl([attribute.class("team-record-grid")], [
+          html.div([], [
+            html.dt([], [html.text("W-L")]),
+            html.dd([], [
+              html.text(
+                int.to_string(team.wins) <> "-" <> int.to_string(team.losses),
+              ),
+            ]),
+          ]),
+          html.div([], [
+            html.dt([], [html.text("PF")]),
+            html.dd([], [html.text(int.to_string(team.points_for))]),
+          ]),
+          html.div([], [
+            html.dt([], [html.text("PA")]),
+            html.dd([], [html.text(int.to_string(team.points_against))]),
+          ]),
+        ]),
+      ]),
+    ]),
+    html.section([attribute.class("panel")], [
+      ui.section_head("Recent games", ""),
+      case games {
+        [] -> html.p([attribute.class("muted")], [html.text("No games yet.")])
+        _ ->
+          html.div(
+            [attribute.class("game-grid")],
+            list.map(games, render_team_game),
+          )
+      },
+    ]),
   ])
 }
 
 fn render_team_game(game: TeamGame) -> Element(Message) {
-  html.div([], [
-    html.text(game.opponent_name <> ": " <> game.score <> " " <> game.period),
+  html.article([attribute.class("game-card")], [
+    html.div([attribute.class("team-row")], [
+      html.a([attribute.href("/teams/" <> game.away_slug)], [
+        html.strong([], [html.text(game.away_name)]),
+      ]),
+      html.span([attribute.class("score")], [
+        html.text(int.to_string(game.away_score)),
+      ]),
+    ]),
+    html.div([attribute.class("team-row")], [
+      html.a([attribute.href("/teams/" <> game.home_slug)], [
+        html.strong([], [html.text(game.home_name)]),
+      ]),
+      html.span([attribute.class("score")], [
+        html.text(int.to_string(game.home_score)),
+      ]),
+    ]),
+    html.div([attribute.class("score-line")], [
+      ui.status_badge(game.period, game.is_final),
+      html.a([attribute.href("/games/" <> int.to_string(game.id))], [
+        html.text("Details"),
+      ]),
+    ]),
   ])
 }
 
@@ -122,10 +223,7 @@ pub fn handle_broadcast(
     Loaded(team, games), GameUpdated(live) ->
       case live.home_code == team.code || live.away_code == team.code {
         True -> #(
-          Loaded(
-            team:,
-            games: replace_team_game(games:, live:, team_code: team.code),
-          ),
+          Loaded(team:, games: replace_team_game(games:, live:)),
           effect.none(),
         )
         False -> #(model, effect.none())
@@ -135,17 +233,11 @@ pub fn handle_broadcast(
         True ->
           case list.any(games, fn(g) { g.id == live.id }) {
             True -> #(
-              Loaded(
-                team:,
-                games: replace_team_game(games:, live:, team_code: team.code),
-              ),
+              Loaded(team:, games: replace_team_game(games:, live:)),
               effect.none(),
             )
             False -> #(
-              Loaded(
-                team:,
-                games: prepend_team_game(games:, live:, team_code: team.code),
-              ),
+              Loaded(team:, games: prepend_team_game(games:, live:)),
               effect.none(),
             )
           }
@@ -158,11 +250,10 @@ pub fn handle_broadcast(
 fn replace_team_game(
   games games: List(TeamGame),
   live live: LiveGame,
-  team_code team_code: String,
 ) -> List(TeamGame) {
   list.map(games, fn(g) {
     case g.id == live.id {
-      True -> live_to_team_game(live, team_code)
+      True -> live_to_team_game(live)
       False -> g
     }
   })
@@ -171,52 +262,34 @@ fn replace_team_game(
 fn prepend_team_game(
   games games: List(TeamGame),
   live live: LiveGame,
-  team_code team_code: String,
 ) -> List(TeamGame) {
-  [live_to_team_game(live, team_code), ..games]
+  [live_to_team_game(live), ..games]
 }
 
-fn live_to_team_game(live: LiveGame, team_code: String) -> TeamGame {
-  let #(opponent, opponent_slug) = case live.home_code {
-    _ if live.home_code == team_code -> #(live.away_name, live.away_slug)
-    _ -> #(live.home_name, live.home_slug)
-  }
+fn live_to_team_game(live: LiveGame) -> TeamGame {
   TeamGame(
     id: live.id,
-    opponent_name: opponent,
-    opponent_slug:,
-    score: int.to_string(live.home_score)
-      <> " - "
-      <> int.to_string(live.away_score),
+    home_name: live.home_name,
+    home_slug: live.home_slug,
+    away_name: live.away_name,
+    away_slug: live.away_slug,
+    home_score: live.home_score,
+    away_score: live.away_score,
     period: live.period,
+    is_final: live.is_final,
   )
 }
 
-fn load_team(db: Connection, slug: String) -> Effect(Message) {
-  effect.from(fn(dispatch) {
-    case load_team_data(db:, slug:) {
-      Ok(#(team, games)) -> dispatch(LoadedTeam(team:, games:))
-      Error(RowNotFound) -> dispatch(TeamNotFound)
-      Error(DatabaseError) -> dispatch(LoadFailed)
-    }
-  })
-}
-
-fn row_to_team_game(
-  team_code: String,
-  row: games_sql.ListPublicGamesRow,
-) -> TeamGame {
-  let #(opponent, opponent_slug) = case row.home_code {
-    _ if row.home_code == team_code -> #(row.away_name, row.away_slug)
-    _ -> #(row.home_name, row.home_slug)
-  }
-  let score =
-    int.to_string(row.home_score) <> " - " <> int.to_string(row.away_score)
+fn row_to_team_game(row: games_sql.ListPublicGamesRow) -> TeamGame {
   TeamGame(
     id: row.id,
-    opponent_name: opponent,
-    opponent_slug:,
-    score:,
+    home_name: row.home_name,
+    home_slug: row.home_slug,
+    away_name: row.away_name,
+    away_slug: row.away_slug,
+    home_score: row.home_score,
+    away_score: row.away_score,
     period: row.period,
+    is_final: row.final != 0,
   )
 }

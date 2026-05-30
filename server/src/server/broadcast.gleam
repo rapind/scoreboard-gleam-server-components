@@ -133,8 +133,7 @@ fn registry_loop(
     Ok(Publish(broadcast)) -> {
       list.each(subscribers, fn(sub) {
         let deliver =
-          sub.subscriptions == []
-          || list.any(sub.subscriptions, fn(s) {
+          list.any(sub.subscriptions, fn(s) {
             matches_broadcast(subscription: s, broadcast:)
           })
         case deliver {

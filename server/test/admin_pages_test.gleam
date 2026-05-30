@@ -249,7 +249,7 @@ pub fn admin_mount_render_includes_score_desk_test() -> Nil {
     )
 
   let rendered = element.to_string(app.view(loaded))
-  should.equal(string.contains(rendered, "Score Desk"), True)
+  should.equal(string.contains(rendered, "Score desk"), True)
   should.equal(string.contains(rendered, "TOR"), True)
   should.equal(string.contains(rendered, "MTL"), True)
 }

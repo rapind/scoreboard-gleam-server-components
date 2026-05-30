@@ -5,9 +5,11 @@
   "type": "module",
   "scripts": {
     "test": "node test/dom_smoke_test.mjs",
-    "test:smoke": "node test/dom_smoke_test.mjs"
+    "test:smoke": "node test/dom_smoke_test.mjs",
+    "test:browser": "node test/browser_smoke_test.mjs"
   },
   "devDependencies": {
-    "jsdom": "^26.1.0"
+    "jsdom": "^26.1.0",
+    "playwright": "^1.60.0"
   }
 }

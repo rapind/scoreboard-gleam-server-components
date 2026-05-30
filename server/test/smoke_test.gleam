@@ -12,6 +12,8 @@ import server/context
 import sqlight
 import support/test_db
 
+const test_key_b64 = "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+
 //
 // End-to-end smoke tests
 //
@@ -138,7 +140,8 @@ pub fn team_page_returns_correct_shell_via_http_test() -> Nil {
 
 pub fn admin_score_update_reaches_subscribed_public_ws_test() -> Nil {
   let assert Ok(db) = test_db.setup()
-  let ctx = context.new(db)
+  let assert Ok(key) = bit_array.base64_url_decode(test_key_b64)
+  let ctx = context.new_with_key(db, key)
   let server = production_server_with_context(ctx, port_base + 7)
 
   let session_result = ws_connect("localhost", port_base + 7, "/games/1")
@@ -209,7 +212,8 @@ fn publish_admin_score_update(
 //
 
 fn production_server(db: sqlight.Connection, port: Int) {
-  let ctx = context.new(db)
+  let assert Ok(key) = bit_array.base64_url_decode(test_key_b64)
+  let ctx = context.new_with_key(db, key)
   let assert Ok(server) =
     mist.new(fn(req) {
       scoreboard_server.handle_request(server_context: ctx, req: req)

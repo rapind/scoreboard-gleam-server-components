@@ -1,7 +1,6 @@
 import gleam/erlang/process
 import gleam/list
 import gleam/option
-import gleam/string
 import gleeunit/should
 import server/admin/mount as admin_mount
 import server/admin/pages/games as admin_page
@@ -10,7 +9,7 @@ import server/public/mount
 import server/public/pages/games
 import server/public/pages/games/id_
 import server/public/pages/standings as standings_page
-import server/public/pages/teams/slug_
+import server/public/pages/teams/slug_ as team_page
 import support/test_db
 
 fn tor_mtl_game() -> broadcast.LiveGame {
@@ -162,6 +161,7 @@ pub fn game_detail_broadcast_replaces_matching_game_test() -> Nil {
       away_score: 0,
       period: "1st",
       is_final: False,
+      scoring_summary: [],
     )
   let loaded = id_.Loaded(game: detail)
   let #(model, _) =
@@ -184,6 +184,7 @@ pub fn game_detail_broadcast_ignores_non_matching_game_test() -> Nil {
       away_score: 0,
       period: "Scheduled",
       is_final: False,
+      scoring_summary: [],
     )
   let loaded = id_.Loaded(game: detail)
   let #(model, _) =
@@ -196,48 +197,61 @@ pub fn game_detail_broadcast_ignores_non_matching_game_test() -> Nil {
 
 pub fn team_page_broadcast_appends_involving_created_test() -> Nil {
   let loaded =
-    slug_.Loaded(
-      team: slug_.TeamDetail(
+    team_page.Loaded(
+      team: team_page.TeamDetail(
         code: "TOR",
         name: "Toronto Towers",
         slug: "toronto-towers",
+        wins: 2,
+        losses: 1,
+        points_for: 15,
+        points_against: 8,
       ),
       games: [],
     )
   let #(model, _) =
-    slug_.handle_broadcast(loaded, broadcast.GameCreated(tor_mtl_game()))
+    team_page.handle_broadcast(loaded, broadcast.GameCreated(tor_mtl_game()))
   case model {
-    slug_.Loaded(team: _, games:) -> should.equal(list.length(games), 1)
+    team_page.Loaded(team: _, games:) -> should.equal(list.length(games), 1)
     _ -> panic as "expected Loaded"
   }
 }
 
 pub fn team_page_gamecreated_upserts_existing_game_test() -> Nil {
   let existing =
-    slug_.TeamGame(
+    team_page.TeamGame(
       id: 42,
-      opponent_name: "Montreal Meteors",
-      opponent_slug: "montreal-meteors",
-      score: "1 - 0",
+      home_name: "Toronto Towers",
+      home_slug: "toronto-towers",
+      away_name: "Montreal Meteors",
+      away_slug: "montreal-meteors",
+      home_score: 1,
+      away_score: 0,
       period: "1st",
+      is_final: False,
     )
   let loaded =
-    slug_.Loaded(
-      team: slug_.TeamDetail(
+    team_page.Loaded(
+      team: team_page.TeamDetail(
         code: "TOR",
         name: "Toronto Towers",
         slug: "toronto-towers",
+        wins: 2,
+        losses: 1,
+        points_for: 15,
+        points_against: 8,
       ),
       games: [existing],
     )
   // GameCreated with same id → should replace, not duplicate
   let #(model, _) =
-    slug_.handle_broadcast(loaded, broadcast.GameCreated(tor_mtl_game()))
+    team_page.handle_broadcast(loaded, broadcast.GameCreated(tor_mtl_game()))
   case model {
-    slug_.Loaded(team: _, games:) -> {
+    team_page.Loaded(team: _, games:) -> {
       should.equal(list.length(games), 1)
       let assert Ok(first) = list.first(games)
-      should.equal(string.contains(first.score, "4 - 2"), True)
+      should.equal(first.home_score, 4)
+      should.equal(first.away_score, 2)
     }
     _ -> panic as "expected Loaded"
   }
@@ -366,7 +380,7 @@ pub fn admin_mount_publishes_after_score_updated_test() -> Nil {
 pub fn standings_reload_on_finalized_broadcast_test() -> Nil {
   let assert Ok(db) = test_db.setup()
   let registry = broadcast.spawn_registry()
-  let app = mount.app(db, registry)
+  let app = mount.app(db, registry, can_access_admin: False)
 
   let #(model, _) = app.init("/standings")
   let assert Ok(data) = standings_page.load_standings_data(db)
@@ -387,6 +401,96 @@ pub fn standings_reload_on_finalized_broadcast_test() -> Nil {
   case reloaded.current_page {
     mount.StandingsPage(standings_page.Loading) -> Nil
     _ -> panic as "expected StandingsPage Loading for reload"
+  }
+}
+
+//
+// Regression: standings reloads on non-final updates (unfinalize)
+//
+
+pub fn standings_reloads_on_non_final_update_test() -> Nil {
+  let assert Ok(db) = test_db.setup()
+  let registry = broadcast.spawn_registry()
+  let app = mount.app(db, registry, can_access_admin: False)
+
+  let #(model, _) = app.init("/standings")
+  let assert Ok(data) = standings_page.load_standings_data(db)
+  let #(loaded, _) =
+    app.update(
+      model,
+      mount.StandingsPageMsg(standings_page.LoadedStandings(data)),
+    )
+
+  // Non-final GameUpdated — should reload because subscription is AllGames
+  let #(reloaded, _effect) =
+    app.update(
+      loaded,
+      mount.BroadcastReceived(broadcast.GameUpdated(tor_mtl_game())),
+    )
+
+  case reloaded.current_page {
+    mount.StandingsPage(standings_page.Loading) -> Nil
+    _ -> panic as "expected StandingsPage Loading for reload"
+  }
+}
+
+//
+// Regression: team page reloads aggregate data through mount on relevant update
+//
+
+pub fn team_page_broadcast_triggers_reload_through_mount_test() -> Nil {
+  let assert Ok(db) = test_db.setup()
+  let registry = broadcast.spawn_registry()
+  let app = mount.app(db, registry, can_access_admin: False)
+
+  let #(model, _) = app.init("/teams/toronto-towers")
+  let assert Ok(#(team, games)) = team_page.load_team_data(db, "toronto-towers")
+  let #(loaded, _) =
+    app.update(model, mount.TeamPageMsg(team_page.LoadedTeam(team:, games:)))
+
+  // GameUpdated for TOR-involving game that exists in test DB (id 1)
+  let live =
+    broadcast.LiveGame(
+      id: 1,
+      home_code: "TOR",
+      home_name: "Toronto Towers",
+      home_slug: "toronto-towers",
+      away_code: "MTL",
+      away_name: "Montreal Meteors",
+      away_slug: "montreal-meteors",
+      home_score: 99,
+      away_score: 1,
+      period: "Final",
+      is_final: True,
+    )
+  let #(reloaded, _effect) =
+    app.update(loaded, mount.BroadcastReceived(broadcast.GameUpdated(live)))
+
+  // Team page stays Loaded (game-card patch applied immediately)
+  // A reload effect is also scheduled for aggregate stats
+  case reloaded.current_page {
+    mount.TeamPage(team_page.Loaded(..)) -> Nil
+    _ -> panic as "expected TeamPage Loaded after broadcast"
+  }
+}
+
+pub fn store_subject_subscribes_current_loaded_team_page_test() -> Nil {
+  let assert Ok(db) = test_db.setup()
+  let registry = broadcast.spawn_registry()
+  let app = mount.app(db, registry, can_access_admin: False)
+
+  let #(model, _) = app.init("/teams/toronto-towers")
+  let assert Ok(#(team, games)) = team_page.load_team_data(db, "toronto-towers")
+  let #(loaded, _) =
+    app.update(model, mount.TeamPageMsg(team_page.LoadedTeam(team:, games:)))
+  let subject = process.new_subject()
+  let #(_, _) = app.update(loaded, mount.StoreSubject(subject))
+
+  broadcast.publish(registry:, broadcast: broadcast.GameUpdated(tor_mtl_game()))
+
+  case process.receive(from: subject, within: 1000) {
+    Ok(broadcast.GameUpdated(game)) -> should.equal(game.home_code, "TOR")
+    _ -> panic as "expected current team page subscription"
   }
 }
 

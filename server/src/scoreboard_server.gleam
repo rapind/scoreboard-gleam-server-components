@@ -4,6 +4,7 @@ import gleam/bytes_tree
 import gleam/erlang/application
 import gleam/erlang/process
 import gleam/http
+import gleam/http/cookie
 import gleam/http/request
 import gleam/http/response.{type Response}
 import gleam/int
@@ -22,12 +23,12 @@ import server/admin/mount as admin_mount
 import server/auth
 import server/context
 import server/public/mount as public_mount
+import server/session
 import server/transport
 import sqlight
 
 pub fn main() -> Nil {
   let assert Ok(db) = sqlight.open("db/scoreboard.db")
-  let server_context = context.new(db)
 
   let port = case envoy.get("PORT") {
     Ok(p) ->
@@ -38,16 +39,21 @@ pub fn main() -> Nil {
     Error(Nil) -> 8080
   }
 
-  let assert Ok(_) =
-    mist.new(fn(req) {
-      handle_request(server_context: server_context, req: req)
-    })
-    |> mist.port(port)
-    |> mist.bind("0.0.0.0")
-    |> mist.start()
+  case context.new(db) {
+    Ok(server_context) -> {
+      let assert Ok(_) =
+        mist.new(fn(req) {
+          handle_request(server_context: server_context, req: req)
+        })
+        |> mist.port(port)
+        |> mist.bind("0.0.0.0")
+        |> mist.start()
 
-  io.println("Scoreboard server running on port " <> int.to_string(port))
-  process.sleep_forever()
+      io.println("Scoreboard server running on port " <> int.to_string(port))
+      process.sleep_forever()
+    }
+    Error(error) -> io.println_error(context.key_error_message(error))
+  }
 }
 
 pub fn handle_request(
@@ -70,6 +76,8 @@ pub fn handle_request(
     http.Post, ["sign_in"] -> handle_sign_in_post(server_context, req)
 
     http.Post, ["sign_out"] -> handle_sign_out(req)
+
+    http.Get, ["sign_out"] -> handle_sign_out(req)
 
     http.Get, ["admin", ..] -> handle_admin_path(server_context, req)
 
@@ -173,7 +181,11 @@ fn ws_public(
 
   transport.ws_handler(
     path,
-    public_mount.app(server_context.db, server_context.registry),
+    public_mount.app(
+      server_context.db,
+      server_context.registry,
+      can_access_admin: check_admin_session(req, server_context) |> result.is_ok,
+    ),
   )(req)
 }
 
@@ -182,11 +194,35 @@ fn serve_public_document(
 ) -> Response(mist.ResponseData) {
   let path = "/" <> string.join(request.path_segments(req), "/")
   let route = "/lustre/ws/public?path=" <> uri.percent_encode(path)
+  let theme = resolve_theme(req)
 
-  let html =
-    html.html([], [
+  let html_doc =
+    html.html([attribute.attribute("data-theme", theme)], [
       html.head([], [
         html.meta([attribute.attribute("charset", "utf-8")]),
+        html.meta([
+          attribute.attribute("name", "viewport"),
+          attribute.attribute(
+            "content",
+            "width=device-width, initial-scale=1.0",
+          ),
+        ]),
+        html.link([
+          attribute.rel("stylesheet"),
+          attribute.href("https://unpkg.com/@knadh/oat/oat.min.css"),
+        ]),
+        html.script(
+          [
+            attribute.attribute(
+              "src",
+              "https://unpkg.com/@knadh/oat/oat.min.js",
+            ),
+            attribute.attribute("defer", ""),
+          ],
+          "",
+        ),
+        html.script([], inline_dark_mode_script),
+        html.style([], scoreboard_css),
         html.title([], "Scoreboard"),
       ]),
       html.body([], [
@@ -194,6 +230,7 @@ fn serve_public_document(
           [
             server_component.route(route),
             attribute.attribute("path", path),
+            attribute.attribute("data-shell", "public"),
             server_component.method(server_component.WebSocket),
           ],
           [],
@@ -218,16 +255,43 @@ fn serve_public_document(
 
   response.new(200)
   |> response.set_header("content-type", "text/html; charset=utf-8")
-  |> response.set_body(mist.Bytes(bytes_tree.from_string(html)))
+  |> response.set_body(mist.Bytes(bytes_tree.from_string(html_doc)))
 }
 
-fn serve_admin_document(path: String) -> Response(mist.ResponseData) {
+fn serve_admin_document(
+  req: request.Request(mist.Connection),
+  path: String,
+) -> Response(mist.ResponseData) {
   let route = "/lustre/ws/admin?path=" <> uri.percent_encode(path)
+  let theme = resolve_theme(req)
 
-  let html =
-    html.html([], [
+  let html_doc =
+    html.html([attribute.attribute("data-theme", theme)], [
       html.head([], [
         html.meta([attribute.attribute("charset", "utf-8")]),
+        html.meta([
+          attribute.attribute("name", "viewport"),
+          attribute.attribute(
+            "content",
+            "width=device-width, initial-scale=1.0",
+          ),
+        ]),
+        html.link([
+          attribute.rel("stylesheet"),
+          attribute.href("https://unpkg.com/@knadh/oat/oat.min.css"),
+        ]),
+        html.script(
+          [
+            attribute.attribute(
+              "src",
+              "https://unpkg.com/@knadh/oat/oat.min.js",
+            ),
+            attribute.attribute("defer", ""),
+          ],
+          "",
+        ),
+        html.script([], inline_dark_mode_script),
+        html.style([], scoreboard_css),
         html.title([], "Scoreboard Admin"),
       ]),
       html.body([], [
@@ -235,6 +299,7 @@ fn serve_admin_document(path: String) -> Response(mist.ResponseData) {
           [
             server_component.route(route),
             attribute.attribute("path", path),
+            attribute.attribute("data-shell", "admin"),
             server_component.method(server_component.WebSocket),
           ],
           [],
@@ -259,8 +324,495 @@ fn serve_admin_document(path: String) -> Response(mist.ResponseData) {
 
   response.new(200)
   |> response.set_header("content-type", "text/html; charset=utf-8")
-  |> response.set_body(mist.Bytes(bytes_tree.from_string(html)))
+  |> response.set_body(mist.Bytes(bytes_tree.from_string(html_doc)))
 }
+
+const scoreboard_css = "
+:root {
+  color-scheme: light;
+  --score-ink: #132238;
+  --score-muted: #5c6878;
+  --score-line: #d7dde5;
+  --score-panel: #ffffff;
+  --score-bg: #f4f6f8;
+  --score-live: #c83b2b;
+  --score-win: #116d5b;
+  --score-blue: #2764a6;
+  --score-gold: #c2871f;
+  --score-action: #132238;
+  --score-action-foreground: #ffffff;
+}
+
+:root[data-theme=\"dark\"] {
+  color-scheme: dark;
+  --score-ink: #e9eef6;
+  --score-muted: #a7b0bf;
+  --score-line: #324157;
+  --score-panel: #141d2b;
+  --score-bg: #0d1320;
+  --score-live: #ff7a6b;
+  --score-win: #5bd3b4;
+  --score-blue: #6aa7ff;
+  --score-gold: #f0bd56;
+  --score-action: #2f6fbd;
+  --score-action-foreground: #ffffff;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  background: var(--score-bg);
+  color: var(--score-ink);
+  font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+}
+
+lustre-server-component {
+  display: block;
+}
+
+:host {
+  display: block;
+  color: var(--score-ink);
+  --score-button-bg: var(--score-ink);
+  font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+}
+
+:host([data-shell=\"admin\"]) {
+  --score-button-bg: var(--score-action);
+}
+
+:host-context(html[data-theme=\"dark\"]) {
+  color-scheme: dark;
+  --score-ink: #e9eef6;
+  --score-muted: #a7b0bf;
+  --score-line: #324157;
+  --score-panel: #141d2b;
+  --score-bg: #0d1320;
+  --score-live: #ff7a6b;
+  --score-win: #5bd3b4;
+  --score-blue: #6aa7ff;
+  --score-gold: #f0bd56;
+  --score-action: #2f6fbd;
+  --score-action-foreground: #ffffff;
+}
+
+.scoreboard-app {
+  max-width: 1180px;
+  margin: 0 auto;
+  padding: 28px 20px 44px;
+}
+
+.page-explainer {
+  margin: -8px 0 20px;
+}
+
+.page-explainer details {
+  background: var(--score-panel);
+  border: 1px solid var(--score-line);
+  border-left: 4px solid var(--score-blue);
+  border-radius: 8px;
+}
+
+.page-explainer summary {
+  cursor: pointer;
+  font-weight: 750;
+  list-style: none;
+  padding: 12px 14px;
+}
+
+.page-explainer summary::-webkit-details-marker {
+  display: none;
+}
+
+.page-explainer summary::after {
+  content: \"+\";
+  float: right;
+  color: var(--score-muted);
+}
+
+.page-explainer details[open] summary::after {
+  content: \"-\";
+}
+
+.page-explainer ul {
+  color: var(--score-muted);
+  margin: 0;
+  padding: 6px 14px 14px 34px;
+}
+
+.page-explainer li + li {
+  margin-top: 6px;
+}
+
+.nav a.active {
+  color: var(--score-ink);
+  background: #e6edf5;
+}
+
+html[data-theme=\"dark\"] .nav a.active {
+  background: #25344a;
+}
+
+:host-context(html[data-theme=\"dark\"]) .nav a.active {
+  background: #25344a;
+}
+
+.theme-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--score-muted);
+  padding: 7px 10px;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.theme-switch input {
+  margin: 0;
+}
+
+.theme-switch input[type=\"checkbox\"][role=\"switch\"] {
+  border-radius: var(--radius-full);
+  padding: 0;
+}
+
+.theme-icon {
+  flex: 0 0 auto;
+}
+
+.topbar, .panel, .game-card, .stat-card {
+  background: var(--score-panel);
+  border: 1px solid var(--score-line);
+  border-radius: 8px;
+}
+
+.topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 16px 18px;
+  margin-bottom: 20px;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-weight: 750;
+}
+
+.brand-mark {
+  width: 34px;
+  height: 34px;
+  border-radius: 8px;
+  display: grid;
+  place-items: center;
+  background: var(--score-blue);
+  color: white;
+  font-weight: 800;
+}
+
+.nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.nav a {
+  color: var(--score-muted);
+  text-decoration: none;
+  padding: 7px 10px;
+  border-radius: 6px;
+}
+
+.panel {
+  padding: 18px;
+}
+
+h1, h2, h3, p {
+  margin-top: 0;
+}
+
+h1 {
+  font-size: 28px;
+  line-height: 1.15;
+  margin-bottom: 4px;
+}
+
+h2 {
+  font-size: 18px;
+  line-height: 1.25;
+  margin-bottom: 8px;
+}
+
+a {
+  color: var(--score-blue);
+}
+
+.muted {
+  color: var(--score-muted);
+}
+
+.section-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  align-items: end;
+  margin-bottom: 14px;
+}
+
+.game-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 12px;
+}
+
+.game-card {
+  padding: 14px;
+}
+
+.team-row, .score-line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.score {
+  font-size: 34px;
+  font-weight: 800;
+  line-height: 1;
+}
+
+.badge {
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #eef2f6;
+  color: var(--score-muted);
+  font-size: 13px;
+  font-weight: 650;
+}
+
+.badge.live {
+  background: #ffe7e2;
+  color: var(--score-live);
+}
+
+.badge.final {
+  background: #e0f3ee;
+  color: var(--score-win);
+}
+
+html[data-theme=\"dark\"] .badge {
+  background: #243248;
+}
+
+html[data-theme=\"dark\"] .badge.live {
+  background: #44211d;
+}
+
+html[data-theme=\"dark\"] .badge.final {
+  background: #18362f;
+}
+
+/* Shadow DOM equivalents for adopted stylesheets */
+:host-context(html[data-theme=\"dark\"]) .badge {
+  background: #243248;
+}
+
+:host-context(html[data-theme=\"dark\"]) .badge.live {
+  background: #44211d;
+}
+
+:host-context(html[data-theme=\"dark\"]) .badge.final {
+  background: #18362f;
+}
+
+.standings-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.standings-table th, .standings-table td {
+  padding: 10px 8px;
+  border-bottom: 1px solid var(--score-line);
+  text-align: left;
+}
+
+.standings-table th {
+  color: var(--score-muted);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 320px;
+  gap: 18px;
+  align-items: start;
+}
+
+.admin-tools {
+  display: grid;
+  gap: 10px;
+}
+
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.toolbar input {
+  max-width: 90px;
+}
+
+.button-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.admin-score-row {
+  display: grid;
+  grid-template-columns: minmax(7ch, 1fr) 32px 32px 4ch;
+  gap: 8px;
+  align-items: center;
+}
+
+.admin-score-row + .admin-score-row {
+  margin-top: 8px;
+}
+
+.admin-score-row .score {
+  text-align: right;
+}
+
+.admin-status-row {
+  margin-top: 12px;
+}
+
+.score-control {
+  min-width: 32px;
+  padding-inline: 8px;
+}
+
+button, .button-link {
+  border-radius: 6px;
+  border: 1px solid var(--score-line);
+  background: var(--score-button-bg);
+  color: white;
+  padding: 8px 10px;
+  font-weight: 700;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+:host([data-shell=\"admin\"]) button:not(.secondary),
+:host([data-shell=\"admin\"]) .button-link:not(.secondary),
+.admin-shell button:not(.secondary),
+.admin-shell .button-link:not(.secondary) {
+  background: var(--score-action);
+  background-color: var(--score-action);
+  color: var(--score-action-foreground);
+}
+
+:host-context(html[data-theme=\"dark\"]):host([data-shell=\"admin\"]) button:not(.secondary),
+:host-context(html[data-theme=\"dark\"]):host([data-shell=\"admin\"]) .button-link:not(.secondary),
+:host-context(html[data-theme=\"dark\"]) .admin-shell button:not(.secondary),
+:host-context(html[data-theme=\"dark\"]) .admin-shell .button-link:not(.secondary) {
+  background: #2f6fbd;
+  background-color: #2f6fbd;
+  color: #ffffff;
+}
+
+button.secondary, .button-link.secondary {
+  background: white;
+  color: var(--score-ink);
+}
+
+:host-context(html[data-theme=\"dark\"]) button.secondary,
+:host-context(html[data-theme=\"dark\"]) .button-link.secondary {
+  background: #101827;
+}
+
+input:not([type=\"checkbox\"]):not([type=\"radio\"]):not([type=\"range\"]):not([type=\"file\"]):not([type=\"color\"]), select, textarea {
+  border: 1px solid var(--score-line);
+  border-radius: 6px;
+  padding: 7px 9px;
+}
+
+.card, .team-record-card {
+  margin: 0;
+}
+
+.team-record-title {
+  margin-bottom: 14px;
+  color: var(--score-muted);
+}
+
+.team-record-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin: 0;
+}
+
+.team-record-grid > div {
+  min-width: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--score-line);
+  border-radius: 6px;
+  background: var(--score-bg);
+}
+
+.team-record-grid dt {
+  color: var(--score-muted);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.team-record-grid dd {
+  margin: 2px 0 0;
+  font-size: 22px;
+  font-weight: 800;
+  line-height: 1.1;
+}
+
+@media (max-width: 860px) {
+  .layout {
+    grid-template-columns: 1fr;
+  }
+
+  .topbar {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .team-record-grid {
+    grid-template-columns: 1fr;
+  }
+}
+"
+
+const inline_dark_mode_script = "
+(function() {
+  var match = document.cookie.match(new RegExp('(?:^|; )' + '_scoreboard_device=([^;]*)'));
+  var dark = false;
+  if (match) {
+    var params = new URLSearchParams(match[1]);
+    dark = params.get('dark_mode') === '1';
+  } else {
+    dark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+  }
+  document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+})()
+"
 
 fn handle_admin_path(
   server_context: context.ServerContext,
@@ -269,7 +821,7 @@ fn handle_admin_path(
   let path = "/" <> string.join(request.path_segments(req), "/")
 
   case check_admin_session(req, server_context) {
-    Ok(_) -> serve_admin_document(path)
+    Ok(_) -> serve_admin_document(req, path)
     Error(Nil) -> redirect("/sign_in?return_to=" <> uri.percent_encode(path))
   }
 }
@@ -332,15 +884,24 @@ fn issue_session(
   return_to return_to: String,
   user_id user_id: Int,
 ) -> Response(mist.ResponseData) {
-  let signed =
-    auth.sign_session(user_id: user_id, secret: server_context.hmac_secret)
-  response.new(302)
-  |> response.set_header("location", return_to)
-  |> response.set_header(
-    "set-cookie",
-    "admin_session=" <> signed <> "; Path=/; HttpOnly; SameSite=Lax",
-  )
-  |> response.set_body(mist.Bytes(bytes_tree.from_string("")))
+  case session.encode_user_id(user_id:, session: server_context.session) {
+    Ok(encoded) ->
+      response.new(302)
+      |> response.set_header("location", return_to)
+      |> response.set_cookie(
+        session.session_cookie,
+        encoded,
+        session_cookie_attributes(),
+      )
+      |> response.set_body(mist.Bytes(bytes_tree.from_string("")))
+    Error(Nil) -> {
+      io.println_error("sign_in: failed to encode session cookie")
+      response.new(500)
+      |> response.set_body(
+        mist.Bytes(bytes_tree.from_string("Cannot issue session")),
+      )
+    }
+  }
 }
 
 fn handle_sign_out(
@@ -356,11 +917,19 @@ fn handle_sign_out(
 
   response.new(302)
   |> response.set_header("location", path)
-  |> response.set_header(
-    "set-cookie",
-    "admin_session=; Path=/; Max-Age=0; HttpOnly; SameSite=Lax",
-  )
+  |> response.expire_cookie(session.session_cookie, session_cookie_attributes())
   |> response.set_body(mist.Bytes(bytes_tree.from_string("")))
+}
+
+fn session_cookie_attributes() -> cookie.Attributes {
+  cookie.Attributes(
+    max_age: option.None,
+    domain: option.None,
+    path: option.Some("/"),
+    secure: False,
+    http_only: True,
+    same_site: option.Some(cookie.Lax),
+  )
 }
 
 fn ws_admin(
@@ -388,16 +957,27 @@ fn check_admin_session(
   req: request.Request(mist.Connection),
   server_context: context.ServerContext,
 ) -> Result(Int, Nil) {
-  use header <- result.try(request.get_header(req, "cookie"))
-  let cookies = auth.parse_cookie_header(header)
+  let cookies = request.get_cookies(req)
   use cookie_value <- result.try(auth.find_session(cookies))
-  use user_id <- result.try(auth.verify_session(
-    signed: cookie_value,
-    secret: server_context.hmac_secret,
+  use user_id <- result.try(session.decode_user_id(
+    cookie_value,
+    server_context.session,
   ))
   case auth.verify_admin(db: server_context.db, user_id:) {
     True -> Ok(user_id)
     False -> Error(Nil)
+  }
+}
+
+fn resolve_theme(req: request.Request(mist.Connection)) -> String {
+  let cookies = request.get_cookies(req)
+  case auth.find_device_cookie(cookies) {
+    Ok(value) ->
+      case auth.parse_device_dark_mode(value) {
+        Ok(True) -> "dark"
+        _ -> "light"
+      }
+    Error(Nil) -> "light"
   }
 }
 

@@ -4,6 +4,7 @@ import generated/routes/public.{
 import gleam/erlang/process
 import gleam/option.{type Option, None, Some}
 import lustre
+import lustre/attribute
 import lustre/component
 import lustre/effect.{type Effect}
 import lustre/element.{type Element}
@@ -17,13 +18,19 @@ import server/public/pages/games/id_ as game_detail_page
 import server/public/pages/sign_in as sign_in_page
 import server/public/pages/standings as standings_page
 import server/public/pages/teams/slug_ as team_page
+import server/ui
 import sqlight.{type Connection}
 
 type SubSubject =
   Option(process.Subject(Broadcast))
 
 pub type Model {
-  Model(current_page: Page, current_route: Route, sub_subject: SubSubject)
+  Model(
+    current_page: Page,
+    current_route: Route,
+    sub_subject: SubSubject,
+    can_access_admin: Bool,
+  )
 }
 
 pub type Page {
@@ -49,15 +56,16 @@ pub type Message {
 pub fn app(
   db db: Connection,
   registry registry: Registry,
+  can_access_admin can_access_admin: Bool,
 ) -> lustre.App(String, Model, Message) {
   lustre.component(
-    init: fn(p) { init(db:, registry:, initial_path: p) },
+    init: fn(p) { init(db:, registry:, initial_path: p, can_access_admin:) },
     update: fn(model, msg) { update(db:, registry:, model:, msg:) },
     view: view,
     options: [
       component.on_attribute_change("path", fn(v) { Ok(PathChanged(v)) }),
-      component.open_shadow_root(False),
-      component.adopt_styles(False),
+      component.open_shadow_root(True),
+      component.adopt_styles(True),
     ],
   )
 }
@@ -66,9 +74,11 @@ fn init(
   db db: Connection,
   registry registry: Registry,
   initial_path initial_path: String,
+  can_access_admin can_access_admin: Bool,
 ) -> #(Model, Effect(Message)) {
   let route = public.parse_path(initial_path)
-  let #(model, page_effect) = load_route(db:, route:, raw_path: initial_path)
+  let #(model, page_effect) =
+    load_route(db:, route:, raw_path: initial_path, can_access_admin:)
   // Create the single persistent subject via server_component.select.
   // All future subscription changes reuse this subject's registry entry.
   let sub_effect = subscribe_effect(registry, model.current_page)
@@ -85,14 +95,24 @@ fn update(
     BroadcastReceived(broadcast) ->
       handle_broadcast_for_page(db:, model:, broadcast:)
 
-    StoreSubject(subject) -> #(
-      Model(..model, sub_subject: Some(subject)),
-      effect.none(),
-    )
+    StoreSubject(subject) -> {
+      broadcast.subscribe(
+        registry:,
+        subject:,
+        subscriptions: page_subscriptions(model.current_page),
+      )
+      #(Model(..model, sub_subject: Some(subject)), effect.none())
+    }
 
     PathChanged(path) -> {
       let route = public.parse_path(path)
-      let #(new_model, page_effect) = load_route(db:, route:, raw_path: path)
+      let #(new_model, page_effect) =
+        load_route(
+          db:,
+          route:,
+          raw_path: path,
+          can_access_admin: model.can_access_admin,
+        )
       // Reuse the existing persistent subject; just update registry subscriptions.
       case model.sub_subject {
         Some(sub) ->
@@ -186,30 +206,111 @@ fn update(
   }
 }
 
-fn view(model: Model) -> Element(Message) {
-  case model.current_page {
-    GamesPage(page_model) ->
-      games_page.view(page_model)
-      |> element.map(GamesPageMsg)
-
-    GameDetailPage(page_model) ->
-      game_detail_page.view(page_model)
-      |> element.map(GameDetailPageMsg)
-
-    SignInPage(page_model) ->
-      sign_in_page.view(page_model)
-      |> element.map(SignInPageMsg)
-
-    StandingsPage(page_model) ->
-      standings_page.view(page_model)
-      |> element.map(StandingsPageMsg)
-
-    TeamPage(page_model) ->
-      team_page.view(page_model)
-      |> element.map(TeamPageMsg)
-
-    NotFoundPage -> html.div([], [html.text("Page not found.")])
+fn is_games_route(route: Route) -> Bool {
+  case route {
+    Games | GamesId(_) -> True
+    _ -> False
   }
+}
+
+fn explainer(route: Route) -> Element(Message) {
+  case route {
+    Games ->
+      ui.page_explainer("What this page exercises", [
+        "Route: generated from the public Mount file path for /games.",
+        "Load: queries games data via SQL during page init.",
+        "Broadcast: receives GameCreated and GameUpdated events from the admin.",
+        "Fanout: score updates patch visible game cards without a reload.",
+        "Navigation: team and detail links use the generated public routes.",
+      ])
+    GamesId(id) ->
+      ui.page_explainer("What this page exercises", [
+        "Route: generated from the public Mount file path for /games/:id.",
+        "Load: parses " <> id <> " and loads game detail from the database.",
+        "Broadcast: receives GameUpdated events for this specific game.",
+        "Fanout: score updates for this game patch the detail view score and status.",
+      ])
+    Standings ->
+      ui.page_explainer("What this page exercises", [
+        "Route: generated from the public Mount file path for /standings.",
+        "Load: queries standings data via SQL during page init.",
+        "Broadcast: receives AllGames event; reloads standings on any game change.",
+        "Fanout: any game update triggers a fresh standings query to keep aggregate stats current.",
+      ])
+    Team(slug) ->
+      ui.page_explainer("What this page exercises", [
+        "Route: generated from the public Mount file path for /teams/:slug.",
+        "Load: queries team details and related games for " <> slug <> ".",
+        "Broadcast: receives GameCreated and GameUpdated events for this team.",
+        "Fanout: the subscription only receives events for games involving this team.",
+        "Stats: game updates patch recent games immediately plus trigger a DB reload for aggregate stats.",
+      ])
+    SignIn ->
+      ui.page_explainer("What this page exercises", [
+        "Route: public-owned sign-in page at /sign_in.",
+        "Load: renders the sign-in form without a WebSocket connection.",
+        "Form: submits to /sign_in via HTTP POST.",
+        "Session: successful sign-in sets a session cookie and redirects to /admin.",
+      ])
+    NotFound ->
+      ui.page_explainer("What this page exercises", [
+        "Route: falls through the generated public router to NotFound.",
+        "Load: no page data is loaded.",
+        "Broadcast: no subscription is registered for this route.",
+      ])
+  }
+}
+
+fn view(model: Model) -> Element(Message) {
+  html.div([attribute.class("scoreboard-app")], [
+    html.header([attribute.class("topbar")], [
+      html.div([attribute.class("brand")], [
+        html.span([attribute.class("brand-mark")], [html.text("S")]),
+        html.div([], [
+          html.strong([], [html.text("Scoreboard")]),
+          html.p([attribute.class("muted")], [html.text("Public scores")]),
+        ]),
+      ]),
+      html.nav([attribute.class("nav")], [
+        ui.nav_link("/games", "Games", is_games_route(model.current_route)),
+        ui.nav_link("/standings", "Standings", model.current_route == Standings),
+        case model.can_access_admin {
+          True -> ui.nav_link("/admin/games", "Admin", False)
+          False -> html.text("")
+        },
+        case model.can_access_admin {
+          True -> html.a([attribute.href("/sign_out")], [html.text("Sign Out")])
+          False ->
+            ui.nav_link("/sign_in", "Sign In", model.current_route == SignIn)
+        },
+        ui.theme_switch(),
+      ]),
+    ]),
+    explainer(model.current_route),
+    case model.current_page {
+      GamesPage(page_model) ->
+        games_page.view(page_model)
+        |> element.map(GamesPageMsg)
+
+      GameDetailPage(page_model) ->
+        game_detail_page.view(page_model)
+        |> element.map(GameDetailPageMsg)
+
+      SignInPage(page_model) ->
+        sign_in_page.view(page_model)
+        |> element.map(SignInPageMsg)
+
+      StandingsPage(page_model) ->
+        standings_page.view(page_model)
+        |> element.map(StandingsPageMsg)
+
+      TeamPage(page_model) ->
+        team_page.view(page_model)
+        |> element.map(TeamPageMsg)
+
+      NotFoundPage -> ui.not_found_view()
+    },
+  ])
 }
 
 //
@@ -253,7 +354,13 @@ fn handle_broadcast_for_page(
     }
     TeamPage(page_model) -> {
       let #(new_model, _eff) = team_page.handle_broadcast(page_model, broadcast)
-      #(Model(..model, current_page: TeamPage(new_model)), effect.none())
+      let reload_effect = case page_model {
+        team_page.Loaded(team:, ..) ->
+          team_page.reload(db:, slug: team.slug)
+          |> effect.map(TeamPageMsg)
+        _ -> effect.none()
+      }
+      #(Model(..model, current_page: TeamPage(new_model)), reload_effect)
     }
     _ -> #(model, effect.none())
   }
@@ -279,6 +386,7 @@ fn load_route(
   db db: Connection,
   route route: Route,
   raw_path raw_path: String,
+  can_access_admin can_access_admin: Bool,
 ) -> #(Model, Effect(Message)) {
   case route {
     Games -> {
@@ -288,6 +396,7 @@ fn load_route(
           current_page: GamesPage(page_model),
           current_route: route,
           sub_subject: None,
+          can_access_admin:,
         ),
         effect.map(effect, GamesPageMsg),
       )
@@ -300,6 +409,7 @@ fn load_route(
           current_page: GameDetailPage(page_model),
           current_route: route,
           sub_subject: None,
+          can_access_admin:,
         ),
         effect.map(effect, GameDetailPageMsg),
       )
@@ -312,6 +422,7 @@ fn load_route(
           current_page: SignInPage(page_model),
           current_route: route,
           sub_subject: None,
+          can_access_admin:,
         ),
         effect.map(effect, SignInPageMsg),
       )
@@ -324,6 +435,7 @@ fn load_route(
           current_page: StandingsPage(page_model),
           current_route: route,
           sub_subject: None,
+          can_access_admin:,
         ),
         effect.map(effect, StandingsPageMsg),
       )
@@ -336,13 +448,19 @@ fn load_route(
           current_page: TeamPage(page_model),
           current_route: route,
           sub_subject: None,
+          can_access_admin:,
         ),
         effect.map(effect, TeamPageMsg),
       )
     }
 
     NotFound -> #(
-      Model(current_page: NotFoundPage, current_route: route, sub_subject: None),
+      Model(
+        current_page: NotFoundPage,
+        current_route: route,
+        sub_subject: None,
+        can_access_admin:,
+      ),
       effect.none(),
     )
   }

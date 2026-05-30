@@ -1,13 +1,16 @@
 import generated/sql/server/games_sql
 import gleam/int
 import gleam/io
+import gleam/list
 import gleam/string
+import lustre/attribute
 import lustre/effect.{type Effect}
 import lustre/element.{type Element}
 import lustre/element/html
 import server/broadcast.{
   type Broadcast, type BroadcastSubscription, type LiveGame, GameUpdated,
 }
+import server/ui
 import sqlight.{type Connection}
 
 pub type Model {
@@ -33,6 +36,7 @@ pub type GameDetail {
     away_score: Int,
     period: String,
     is_final: Bool,
+    scoring_summary: List(String),
   )
 }
 
@@ -73,22 +77,56 @@ pub fn update(_model: Model, msg: Message) -> #(Model, Effect(Message)) {
 
 pub fn view(model: Model) -> Element(Message) {
   case model {
-    Loading -> html.div([], [html.text("Loading game...")])
-    NotFound -> html.div([], [html.text("Game not found.")])
-    Failed -> html.div([], [html.text("Failed to load game.")])
-    Loaded(game) -> render_game(game)
+    Loading ->
+      html.main([], [
+        html.section([attribute.class("panel")], [
+          ui.section_head("Game detail", ""),
+          html.p([attribute.class("muted")], [html.text("Loading game...")]),
+        ]),
+      ])
+    NotFound -> ui.not_found_view()
+    Failed ->
+      html.main([], [
+        html.section([attribute.class("panel")], [
+          ui.section_head("Game detail", ""),
+          html.p([attribute.class("muted")], [html.text("Failed to load game.")]),
+        ]),
+      ])
+    Loaded(game) ->
+      html.main([], [
+        html.section([attribute.class("panel")], [
+          ui.section_head("Game detail", ""),
+          html.div([], [
+            html.div([attribute.class("game-card")], [
+              html.div([attribute.class("team-row")], [
+                html.a([attribute.href("/teams/" <> game.away_slug)], [
+                  html.strong([], [html.text(game.away_name)]),
+                ]),
+                html.span([attribute.class("score")], [
+                  html.text(int.to_string(game.away_score)),
+                ]),
+              ]),
+              html.div([attribute.class("team-row")], [
+                html.a([attribute.href("/teams/" <> game.home_slug)], [
+                  html.strong([], [html.text(game.home_name)]),
+                ]),
+                html.span([attribute.class("score")], [
+                  html.text(int.to_string(game.home_score)),
+                ]),
+              ]),
+              ui.status_badge(game.period, game.is_final),
+            ]),
+            html.h2([], [html.text("Scoring summary")]),
+            html.ul(
+              [],
+              list.map(game.scoring_summary, fn(item) {
+                html.li([], [html.text(item)])
+              }),
+            ),
+          ]),
+        ]),
+      ])
   }
-}
-
-fn render_game(game: GameDetail) -> Element(Message) {
-  let score =
-    int.to_string(game.home_score) <> " - " <> int.to_string(game.away_score)
-
-  html.div([], [
-    html.h1([], [html.text(game.home_name <> " vs " <> game.away_name)]),
-    html.text(score),
-    html.text(" " <> game.period),
-  ])
 }
 
 pub fn subscriptions(model: Model) -> List(BroadcastSubscription) {
@@ -105,14 +143,20 @@ pub fn handle_broadcast(
   case model, message {
     Loaded(game), GameUpdated(live) ->
       case live.id == game.id {
-        True -> #(Loaded(game: live_to_detail(live)), effect.none())
+        True -> #(
+          Loaded(game: live_to_detail(live, game.scoring_summary)),
+          effect.none(),
+        )
         False -> #(model, effect.none())
       }
     _, _ -> #(model, effect.none())
   }
 }
 
-fn live_to_detail(game: LiveGame) -> GameDetail {
+fn live_to_detail(
+  game: LiveGame,
+  existing_summary: List(String),
+) -> GameDetail {
   GameDetail(
     id: game.id,
     home_name: game.home_name,
@@ -123,6 +167,7 @@ fn live_to_detail(game: LiveGame) -> GameDetail {
     away_score: game.away_score,
     period: game.period,
     is_final: game.is_final,
+    scoring_summary: existing_summary,
   )
 }
 
@@ -147,5 +192,6 @@ fn row_to_detail(row: games_sql.GetGameRow) -> GameDetail {
     away_score: row.away_score,
     period: row.period,
     is_final: row.final != 0,
+    scoring_summary: [],
   )
 }

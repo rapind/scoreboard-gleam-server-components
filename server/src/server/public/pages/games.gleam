@@ -3,6 +3,7 @@ import gleam/int
 import gleam/io
 import gleam/list
 import gleam/string
+import lustre/attribute
 import lustre/effect.{type Effect}
 import lustre/element.{type Element}
 import lustre/element/html
@@ -10,6 +11,7 @@ import server/broadcast.{
   type Broadcast, type BroadcastSubscription, type LiveGame, AllGames,
   GameCreated, GameUpdated,
 }
+import server/ui
 import sqlight.{type Connection}
 
 pub type Model {
@@ -60,27 +62,54 @@ pub fn update(_model: Model, msg: Message) -> #(Model, Effect(Message)) {
 
 pub fn view(model: Model) -> Element(Message) {
   case model {
-    Loading -> html.div([], [html.text("Loading games...")])
-    Failed -> html.div([], [html.text("Failed to load games.")])
-    Loaded(games) -> render_games(games)
+    Loading ->
+      html.p([attribute.class("muted")], [html.text("Loading games...")])
+    Failed ->
+      html.p([attribute.class("muted")], [html.text("Failed to load games.")])
+    Loaded(games) ->
+      html.main([], [
+        html.section([attribute.class("panel")], [
+          ui.section_head("Today", ""),
+          case games {
+            [] ->
+              html.p([attribute.class("muted")], [
+                html.text("Waiting for scores..."),
+              ])
+            _ ->
+              html.div(
+                [attribute.class("game-grid")],
+                list.map(games, render_game),
+              )
+          },
+        ]),
+      ])
   }
 }
 
-fn render_games(games: List(GameSummary)) -> Element(Message) {
-  html.div([], [
-    html.h1([], [html.text("Games")]),
-    html.div([], list.map(games, render_game)),
-  ])
-}
-
 fn render_game(game: GameSummary) -> Element(Message) {
-  let score =
-    int.to_string(game.home_score) <> " - " <> int.to_string(game.away_score)
-
-  html.div([], [
-    html.text(game.home_name <> " vs " <> game.away_name),
-    html.text(" " <> score),
-    html.text(" " <> game.period),
+  html.article([attribute.class("game-card")], [
+    html.div([attribute.class("team-row")], [
+      html.a([attribute.href("/teams/" <> game.away_slug)], [
+        html.strong([], [html.text(game.away_name)]),
+      ]),
+      html.span([attribute.class("score")], [
+        html.text(int.to_string(game.away_score)),
+      ]),
+    ]),
+    html.div([attribute.class("team-row")], [
+      html.a([attribute.href("/teams/" <> game.home_slug)], [
+        html.strong([], [html.text(game.home_name)]),
+      ]),
+      html.span([attribute.class("score")], [
+        html.text(int.to_string(game.home_score)),
+      ]),
+    ]),
+    html.div([attribute.class("score-line")], [
+      ui.status_badge(game.period, game.is_final),
+      html.a([attribute.href("/games/" <> int.to_string(game.id))], [
+        html.text("Details"),
+      ]),
+    ]),
   ])
 }
 

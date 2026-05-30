@@ -30,7 +30,7 @@ get_with_cookie(Host, Port, Path, CookieValue) ->
     Request = [
         "GET ", Path, " HTTP/1.1\r\n",
         "Host: ", HostStr, ":", integer_to_list(Port), "\r\n",
-        "Cookie: admin_session=", CookieValue, "\r\n",
+        "Cookie: _scoreboard_session=", CookieValue, "\r\n",
         "Connection: close\r\n",
         "\r\n"
     ],
@@ -120,7 +120,7 @@ parse_content_length(Data) ->
             Rest = binary:part(Data, Pos + Len, byte_size(Data) - Pos - Len),
             case binary:match(Rest, <<"\r\n">>) of
                 {End, _} ->
-                    Line = binary:part(Rest, 0, End),
+                    Line = trim(binary:part(Rest, 0, End)),
                     try binary_to_integer(Line)
                     catch _:_ -> 0
                     end;
@@ -163,6 +163,9 @@ extract_body(Data) ->
         [_, Body] -> Body;
         _ -> <<>>
     end.
+
+trim(Bin) ->
+    list_to_binary(string:trim(binary_to_list(Bin))).
 
 read_headers(Socket) ->
     read_headers(Socket, <<>>).

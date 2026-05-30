@@ -48,7 +48,10 @@ pub fn websocket_connect_receives_mount_json_test() -> Nil {
             Ok(p) -> p
             Error(Nil) -> "/"
           }
-          transport.ws_handler(path, public_mount.app(db, registry))(req)
+          transport.ws_handler(
+            path,
+            public_mount.app(db, registry, can_access_admin: False),
+          )(req)
         }
         _ ->
           response.new(404)

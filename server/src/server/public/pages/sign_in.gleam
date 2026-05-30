@@ -34,29 +34,51 @@ pub fn update(
 
 pub fn view(model: Model) -> Element(Message) {
   let error_message = case model.error {
-    True -> html.div([], [html.text("Invalid sign-in code.")])
+    True ->
+      html.p([attribute.class("muted")], [html.text("Invalid sign-in code.")])
     False -> html.text("")
   }
 
-  html.div([], [
+  html.main([attribute.class("panel")], [
     html.h1([], [html.text("Sign In")]),
     error_message,
-    html.form([attribute.action("/sign_in"), attribute.method("post")], [
-      html.input([
-        attribute.type_("hidden"),
-        attribute.name("return_to"),
-        attribute.value(model.return_to),
-      ]),
-      html.label([], [
-        html.text("Sign-in code:"),
-        html.input([
-          attribute.type_("text"),
-          attribute.name("code"),
-          attribute.required(True),
+    html.form(
+      [
+        attribute.action("/sign_in"),
+        attribute.method("post"),
+        attribute.attribute(
+          "style",
+          "display: grid; gap: 12px; margin-top: 16px;",
+        ),
+      ],
+      [
+        html.p([attribute.class("muted")], [
+          html.text("Demo sign-in code: A1Z9Q"),
         ]),
-      ]),
-      html.button([attribute.type_("submit")], [html.text("Sign In")]),
-    ]),
+        html.input([
+          attribute.type_("hidden"),
+          attribute.name("return_to"),
+          attribute.value(model.return_to),
+        ]),
+        html.label([], [
+          html.text("Email"),
+          html.input([
+            attribute.name("email"),
+            attribute.value("admin@example.com"),
+            attribute.autocomplete("email"),
+          ]),
+        ]),
+        html.label([], [
+          html.text("Sign-in code"),
+          html.input([
+            attribute.name("code"),
+            attribute.value("A1Z9Q"),
+            attribute.autocomplete("one-time-code"),
+          ]),
+        ]),
+        html.button([], [html.text("Sign In")]),
+      ],
+    ),
   ])
 }
 

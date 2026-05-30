@@ -17,6 +17,19 @@ gleam run -m marmot reset
 
 This creates `server/db/scoreboard.db` from checked-in migrations and seeds using Marmot's built-in reset command. The database file is git-ignored; migrations and seeds are the source of truth.
 
+### Secret key
+
+The server needs `SCOREBOARD_SECRET_KEY_BASE`, a base64-encoded 32-byte key for session signing. Set it as an environment variable or create a `.env` file:
+
+```sh
+cd server
+cp env.example .env
+# Replace the placeholder with your own key:
+openssl rand -base64 32    # prints a fresh 32-byte key
+```
+
+The server checks env var first, then `./.env`, then `../.env`. The `.env` files are git-ignored. Do not commit a real secret.
+
 ### Demo accounts
 
 | Email | Password | Sign-in code | Role |
@@ -63,6 +76,24 @@ Runs a Node.js DOM simulation that verifies same-Mount navigation through the `p
 - Link clicks on public routes are intercepted, `path` attribute updates, history changes
 - Admin route clicks are not intercepted by the public mount
 - Popstate (back/forward) updates `path` for public routes, ignores admin routes
+
+### Browser smoke tests
+
+```sh
+cd client
+npm install                          # install Playwright if not yet done
+npx playwright install chromium      # download browser binary (once)
+npm run test:browser
+```
+
+Starts an isolated Mist server with a disposable test database, drives a real Chromium browser via Playwright, and verifies four smoke-level scenarios:
+
+1. A public page loads and receives server component content over WebSocket.
+2. Same-Mount navigation (path attribute change) updates visible content without a full document reload.
+3. Admin sign-in and authorized Admin Mount access.
+4. An admin score update causes an already-open public page to visibly update through the broadcast mechanism.
+
+The server and test database are cleaned up automatically.
 
 ### Architecture guard
 

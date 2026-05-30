@@ -13,6 +13,7 @@ import lustre/element/html
 import lustre/event
 import lustre/server_component
 import server/broadcast.{type Broadcast, type LiveGame, LiveGame}
+import server/ui
 import sqlight.{type Connection}
 
 pub type MutationError {
@@ -174,53 +175,147 @@ pub fn update(
 
 pub fn view(model: Model) -> Element(Message) {
   case model {
-    Loading -> html.div([], [html.text("Loading score desk...")])
-    Failed -> html.div([], [html.text("Failed to load score desk.")])
-    Loaded(data) -> render_loaded(data)
+    Loading ->
+      html.p([attribute.class("muted")], [html.text("Loading score desk...")])
+    Failed ->
+      html.p([attribute.class("muted")], [
+        html.text("Failed to load score desk."),
+      ])
+    Loaded(data) ->
+      html.main([attribute.class("layout")], [
+        html.section([attribute.class("panel")], [
+          ui.section_head("Score desk", ""),
+          case data.games {
+            [] ->
+              html.p([attribute.class("muted")], [html.text("No games yet.")])
+            _ ->
+              html.div(
+                [attribute.class("game-grid")],
+                list.map(data.games, render_game_card),
+              )
+          },
+        ]),
+        html.aside([attribute.class("panel admin-tools")], [
+          html.h2([], [html.text("Create game")]),
+          html.div([attribute.class("toolbar")], [
+            render_team_code_input("Home", data.create_home, CreateHomeChanged),
+            render_team_code_input("Away", data.create_away, CreateAwayChanged),
+            html.button([event.on("click", decode.success(CreateSubmitted))], [
+              html.text("Create"),
+            ]),
+          ]),
+          case data.error {
+            Some(msg) -> html.p([attribute.class("muted")], [html.text(msg)])
+            None -> html.text("")
+          },
+        ]),
+      ])
   }
 }
 
-fn render_loaded(data: LoadedData) -> Element(Message) {
-  html.div([], [
-    html.h1([], [html.text("Score Desk")]),
-    render_error(data.error),
-    render_create_form(data),
-    render_games_table(data.games),
-  ])
-}
-
-fn render_error(error: Option(String)) -> Element(Message) {
-  case error {
-    Some(msg) -> html.div([attribute.style("color", "red")], [html.text(msg)])
-    None -> html.text("")
-  }
-}
-
-fn render_create_form(data: LoadedData) -> Element(Message) {
-  html.div([], [
-    html.h2([], [html.text("Create Game")]),
-    render_team_code_input(
-      "Home (e.g. TOR)",
-      data.create_home,
-      CreateHomeChanged,
-    ),
-    html.text(" vs "),
-    render_team_code_input(
-      "Away (e.g. MTL)",
-      data.create_away,
-      CreateAwayChanged,
-    ),
-    html.text(" "),
-    html.button([event.on("click", decode.success(CreateSubmitted))], [
-      html.text("Create"),
+fn render_game_card(game: AdminGame) -> Element(Message) {
+  html.article([attribute.class("game-card")], [
+    html.div([attribute.class("admin-score-row")], [
+      html.strong([], [html.text(game.away_code)]),
+      html.button(
+        [
+          attribute.class("small score-control"),
+          event.on(
+            "click",
+            decode.success(ScoreSubmitted(
+              game_id: game.id,
+              home_score: game.home_score,
+              away_score: game.away_score - 1,
+              period: "4th",
+            )),
+          ),
+        ],
+        [html.text("-")],
+      ),
+      html.button(
+        [
+          attribute.class("small score-control"),
+          event.on(
+            "click",
+            decode.success(ScoreSubmitted(
+              game_id: game.id,
+              home_score: game.home_score,
+              away_score: game.away_score + 1,
+              period: "4th",
+            )),
+          ),
+        ],
+        [html.text("+")],
+      ),
+      html.span([attribute.class("score")], [
+        html.text(int.to_string(game.away_score)),
+      ]),
     ]),
-    html.br([]),
-    html.text("Teams: "),
-    html.text(string.join(
-      list.map(data.teams, fn(t) { t.code <> "=" <> t.name }),
-      ", ",
-    )),
+    html.div([attribute.class("admin-score-row")], [
+      html.strong([], [html.text(game.home_code)]),
+      html.button(
+        [
+          attribute.class("small score-control"),
+          event.on(
+            "click",
+            decode.success(ScoreSubmitted(
+              game_id: game.id,
+              home_score: game.home_score - 1,
+              away_score: game.away_score,
+              period: "4th",
+            )),
+          ),
+        ],
+        [html.text("-")],
+      ),
+      html.button(
+        [
+          attribute.class("small score-control"),
+          event.on(
+            "click",
+            decode.success(ScoreSubmitted(
+              game_id: game.id,
+              home_score: game.home_score + 1,
+              away_score: game.away_score,
+              period: "4th",
+            )),
+          ),
+        ],
+        [html.text("+")],
+      ),
+      html.span([attribute.class("score")], [
+        html.text(int.to_string(game.home_score)),
+      ]),
+    ]),
+    html.div([attribute.class("score-line admin-status-row")], [
+      admin_badge(game),
+      case game.is_final {
+        True -> html.span([], [])
+        False ->
+          html.button(
+            [
+              attribute.class("small secondary"),
+              event.on("click", decode.success(FinalSubmitted(game.id))),
+            ],
+            [html.text("Finalize")],
+          )
+      },
+    ]),
   ])
+}
+
+fn admin_badge(game: AdminGame) -> Element(Message) {
+  case game.is_final {
+    True -> html.span([attribute.class("badge final")], [html.text("Final")])
+    False ->
+      case game.period {
+        "" -> html.span([attribute.class("badge")], [html.text("Scheduled")])
+        _ ->
+          html.span([attribute.class("badge live")], [
+            html.text(game.period),
+          ])
+      }
+  }
 }
 
 fn render_team_code_input(
@@ -232,7 +327,6 @@ fn render_team_code_input(
     attribute.type_("text"),
     attribute.placeholder(placeholder),
     attribute.value(value),
-    attribute.style("width", "120px"),
     server_component.include(
       event.on(
         "change",
@@ -241,79 +335,6 @@ fn render_team_code_input(
       ),
       ["target.value"],
     ),
-  ])
-}
-
-fn render_games_table(games: List(AdminGame)) -> Element(Message) {
-  html.div([], [
-    html.h2([], [html.text("Games")]),
-    html.table([], [
-      html.thead([], [
-        html.tr([], [
-          html.th([], [html.text("Home")]),
-          html.th([], [html.text("Away")]),
-          html.th([], [html.text("Score")]),
-          html.th([], [html.text("Period")]),
-          html.th([], [html.text("Actions")]),
-        ]),
-      ]),
-      html.tbody([], list.map(games, render_game_row)),
-    ]),
-  ])
-}
-
-fn render_game_row(game: AdminGame) -> Element(Message) {
-  html.tr([], [
-    html.td([], [html.text(game.home_code)]),
-    html.td([], [html.text(game.away_code)]),
-    html.td([], [
-      html.text(
-        int.to_string(game.home_score)
-        <> " - "
-        <> int.to_string(game.away_score),
-      ),
-    ]),
-    html.td([], [html.text(game.period)]),
-    html.td([], [
-      case game.is_final {
-        True -> html.text("Final")
-        False ->
-          html.div([], [
-            html.button(
-              [
-                event.on(
-                  "click",
-                  decode.success(ScoreSubmitted(
-                    game_id: game.id,
-                    home_score: game.home_score + 1,
-                    away_score: game.away_score,
-                    period: game.period,
-                  )),
-                ),
-              ],
-              [html.text("+1 Home")],
-            ),
-            html.button(
-              [
-                event.on(
-                  "click",
-                  decode.success(ScoreSubmitted(
-                    game_id: game.id,
-                    home_score: game.home_score,
-                    away_score: game.away_score + 1,
-                    period: game.period,
-                  )),
-                ),
-              ],
-              [html.text("+1 Away")],
-            ),
-            html.button(
-              [event.on("click", decode.success(FinalSubmitted(game.id)))],
-              [html.text("Final")],
-            ),
-          ])
-      },
-    ]),
   ])
 }
 

@@ -4,10 +4,12 @@ import gleam/io
 import gleam/list
 import gleam/option
 import gleam/string
+import lustre/attribute
 import lustre/effect.{type Effect}
 import lustre/element.{type Element}
 import lustre/element/html
-import server/broadcast.{type BroadcastSubscription, FinalizedGames}
+import server/broadcast.{type BroadcastSubscription, AllGames}
+import server/ui
 import sqlight.{type Connection}
 
 pub type Model {
@@ -56,33 +58,67 @@ pub fn update(_model: Model, msg: Message) -> #(Model, Effect(Message)) {
 
 pub fn view(model: Model) -> Element(Message) {
   case model {
-    Loading -> html.div([], [html.text("Loading standings...")])
-    Failed -> html.div([], [html.text("Failed to load standings.")])
-    Loaded(rows) -> render_standings(rows)
+    Loading ->
+      html.main([], [
+        html.section([attribute.class("panel")], [
+          ui.section_head("League table", ""),
+          html.p([attribute.class("muted")], [html.text("Loading standings...")]),
+        ]),
+      ])
+    Failed ->
+      html.main([], [
+        html.section([attribute.class("panel")], [
+          ui.section_head("League table", ""),
+          html.p([attribute.class("muted")], [
+            html.text("Failed to load standings."),
+          ]),
+        ]),
+      ])
+    Loaded(rows) ->
+      html.main([], [
+        html.section([attribute.class("panel")], [
+          ui.section_head("League table", ""),
+          case rows {
+            [] ->
+              html.p([attribute.class("muted")], [
+                html.text("Waiting for standings..."),
+              ])
+            _ ->
+              html.table([attribute.class("standings-table")], [
+                html.thead([], [
+                  html.tr([], [
+                    html.th([], [html.text("Team")]),
+                    html.th([], [html.text("W")]),
+                    html.th([], [html.text("L")]),
+                    html.th([], [html.text("PF")]),
+                    html.th([], [html.text("PA")]),
+                  ]),
+                ]),
+                html.tbody([], list.map(rows, render_row)),
+              ])
+          },
+        ]),
+      ])
   }
 }
 
-fn render_standings(rows: List(StandingRow)) -> Element(Message) {
-  html.div([], [
-    html.h1([], [html.text("Standings")]),
-    html.div([], list.map(rows, render_row)),
-  ])
-}
-
 fn render_row(row: StandingRow) -> Element(Message) {
-  html.div([], [
-    html.text(
-      row.team_name
-      <> " W:"
-      <> int.to_string(row.wins)
-      <> " L:"
-      <> int.to_string(row.losses),
-    ),
+  html.tr([], [
+    html.td([], [
+      html.a([attribute.href("/teams/" <> row.team_slug)], [
+        html.strong([], [html.text(row.team_code)]),
+        html.text(" " <> row.team_name),
+      ]),
+    ]),
+    html.td([], [html.text(int.to_string(row.wins))]),
+    html.td([], [html.text(int.to_string(row.losses))]),
+    html.td([], [html.text(int.to_string(row.points_for))]),
+    html.td([], [html.text(int.to_string(row.points_against))]),
   ])
 }
 
 pub fn subscriptions(_model: Model) -> List(BroadcastSubscription) {
-  [FinalizedGames]
+  [AllGames]
 }
 
 pub fn reload(db: Connection) -> Effect(Message) {
