@@ -1,3 +1,10 @@
+//// Public standings page.
+////
+//// This page demonstrates an aggregate view. It loads from SQLite like any
+//// other page, but incoming game broadcasts reload the aggregate through the
+//// app-owned subscription policy instead of being handled by generated Proute
+//// dispatch.
+
 import generated/proute/public/page_input
 import generated/sql/server/standings_sql
 import gleam/int
@@ -36,6 +43,7 @@ pub type Message {
   LoadFailed
 }
 
+/// Start the standings page during live navigation.
 pub fn init(
   page_context: PageContext,
   _query_params: page_input.QueryParams,
@@ -43,6 +51,7 @@ pub fn init(
   #(Loading, load_standings(page_context))
 }
 
+/// Build standings synchronously for the first server-rendered document.
 pub fn initial_model(
   page_context: PageContext,
   _query_params: page_input.QueryParams,
@@ -65,6 +74,7 @@ pub fn load_standings_data(
   }
 }
 
+/// Apply messages produced by the standings page's own load effect.
 pub fn update(_model: Model, msg: Message) -> #(Model, Effect(Message)) {
   case msg {
     LoadedStandings(rows) -> #(Loaded(rows:), effect.none())
@@ -72,6 +82,7 @@ pub fn update(_model: Model, msg: Message) -> #(Model, Effect(Message)) {
   }
 }
 
+/// Render only the standings page body. The mount owns the surrounding shell.
 pub fn view(model: Model) -> Element(Message) {
   case model {
     Loading ->

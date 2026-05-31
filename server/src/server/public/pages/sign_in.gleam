@@ -1,3 +1,9 @@
+//// Public sign-in page.
+////
+//// This page is useful for showing why generated page glue passes
+//// `query_params` as a structured bag. The page reads `return_to` from the URL
+//// query string without needing the raw request path.
+
 import generated/proute/public/page_input
 import gleam/list
 import lustre/attribute
@@ -14,6 +20,7 @@ pub type Message {
   NoOp
 }
 
+/// Initialize the sign-in form for live navigation.
 pub fn init(
   page_context page_context: PageContext,
   query_params query_params: page_input.QueryParams,
@@ -21,6 +28,7 @@ pub fn init(
   #(initial_model(page_context:, query_params:), effect.none())
 }
 
+/// Build the sign-in form for the first server-rendered document.
 pub fn initial_model(
   page_context _page_context: PageContext,
   query_params query_params: page_input.QueryParams,
@@ -32,6 +40,9 @@ pub fn initial_model(
   SignInForm(error: False, return_to:)
 }
 
+// Query strings are open-ended and may repeat keys. This page only needs the
+// first `return_to` value, so it keeps that policy local instead of asking the
+// generated `page_input` module to grow app-specific helpers.
 fn first_query_param(
   query_params query_params: page_input.QueryParams,
   key key: String,
@@ -45,6 +56,7 @@ fn first_query_param(
   })
 }
 
+/// Sign-in uses an ordinary HTTP POST, so the page has no Lustre interactions.
 pub fn update(
   model model: Model,
   msg msg: Message,
@@ -53,6 +65,7 @@ pub fn update(
   #(model, effect.none())
 }
 
+/// Render the sign-in form.
 pub fn view(model: Model) -> Element(Message) {
   let error_message = case model.error {
     True ->

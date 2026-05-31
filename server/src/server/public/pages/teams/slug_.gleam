@@ -1,3 +1,9 @@
+//// Public team detail page.
+////
+//// The file name `teams/slug_.gleam` declares `/teams/:slug`. Generated Proute
+//// glue provides the route param record; this page owns loading the team and
+//// deciding how broadcasts should patch or reload its model.
+
 import generated/proute/public/page_input
 import generated/sql/server/games_sql
 import generated/sql/server/teams_sql
@@ -60,6 +66,7 @@ pub type Message {
   LoadFailed
 }
 
+/// Start the team page during live navigation.
 pub fn init(
   page_context page_context: PageContext,
   route_params route_params: page_input.TeamsSlugRouteParams,
@@ -69,6 +76,7 @@ pub fn init(
   #(Loading, reload(page_context:, slug:))
 }
 
+/// Build the team page synchronously for the first server-rendered document.
 pub fn initial_model(
   page_context page_context: PageContext,
   route_params route_params: page_input.TeamsSlugRouteParams,
@@ -82,6 +90,10 @@ pub fn initial_model(
   }
 }
 
+/// Reload team data after navigation or a broadcast-driven refresh.
+///
+/// The subscription policy can call this when a broadcast means the aggregate
+/// team stats may have changed.
 pub fn reload(
   page_context page_context: PageContext,
   slug slug: String,
@@ -95,6 +107,7 @@ pub fn reload(
   })
 }
 
+/// Load the team and its recent games from the app database.
 pub fn load_team_data(
   page_context page_context: PageContext,
   slug slug: String,

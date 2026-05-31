@@ -106,8 +106,8 @@ pub fn app(
 /// Render the public shell synchronously for the HTTP fallback document.
 ///
 /// WebSocket hydration starts from the same path, so SSR and live routing share
-/// the generated route parser and app-owned loading rules. That keeps the first HTML
-/// response and the hydrated component from disagreeing about which page is
+/// the generated route parser and app-owned loading rules. That keeps the first
+/// HTML response and the hydrated component from disagreeing about which page is
 /// active.
 pub fn ssr_view(
   db db: Connection,
@@ -125,7 +125,7 @@ pub fn ssr_view(
 
 // Initialize from the same path the HTTP layer wrote into the custom element.
 // We load synchronously first so the fallback HTML is meaningful, then register
-// route-level subscriptions for live updates.
+// route-level broadcast subscriptions for incoming score updates.
 fn init(
   db db: Connection,
   registry registry: Registry,
@@ -149,6 +149,8 @@ fn update(
 ) -> #(Model, Effect(Message)) {
   case msg {
     BroadcastReceived(broadcast) -> {
+      // Incoming broadcasts are app policy. Generated page glue cannot know
+      // whether a page can patch itself or should reload aggregate data.
       let #(page, page_effect) =
         subscriptions.handle_broadcast(
           db:,
@@ -162,6 +164,8 @@ fn update(
     }
 
     StoreSubject(subject) -> {
+      // Once the runtime gives us a subject, refine from route-level
+      // subscriptions to the loaded page model's subscriptions.
       broadcast.replace_subscriptions(
         registry:,
         subject: Some(subject),
@@ -171,6 +175,9 @@ fn update(
     }
 
     PathChanged(path) -> {
+      // The generated route parser chooses the route. The mount owns the
+      // runtime work around that route: query parsing, subscriptions, and shell
+      // state.
       let loaded = load_path(db:, raw_path: path)
       broadcast.replace_subscriptions(
         registry:,
@@ -189,6 +196,9 @@ fn update(
     }
 
     PageMsg(inner) -> {
+      // Generated page glue forwards the message to the active page. After the
+      // page updates, the mount refreshes subscriptions because the loaded page
+      // model may now know more precise broadcast topics.
       let #(page, page_effect) =
         pages.update(page: model.current_page, message: inner)
       broadcast.replace_subscriptions(
@@ -385,6 +395,9 @@ fn load_path_sync(
 }
 
 fn parse_query_params(raw_path: String) -> page_input.QueryParams {
+  // Query params are page input, but raw browser paths are mount/runtime input.
+  // The mount parses the raw path once, then generated page glue forwards the
+  // structured bag to whichever page is active.
   let without_fragment = case string.split(raw_path, "#") {
     [path, ..] -> path
     [] -> raw_path

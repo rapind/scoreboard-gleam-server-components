@@ -1,3 +1,10 @@
+//// Admin score desk page.
+////
+//// This page owns the admin workflow: loading editable game data, validating
+//// score submissions, writing mutations, and returning page messages that the
+//// app-owned broadcast fanout can publish. Generated Proute glue only routes
+//// messages to this page and wraps the returned model/effects.
+
 import generated/proute/admin/page_input
 import generated/sql/server/games_sql
 import generated/sql/server/teams_sql
@@ -71,6 +78,7 @@ pub type Message {
   DismissError
 }
 
+/// Start the score desk during live navigation.
 pub fn init(
   page_context: PageContext,
   _query_params: page_input.QueryParams,
@@ -78,6 +86,7 @@ pub fn init(
   #(Loading, load_games_and_teams(page_context))
 }
 
+/// Build the score desk synchronously for the first server-rendered document.
 pub fn initial_model(
   page_context: PageContext,
   _query_params: page_input.QueryParams,
@@ -92,6 +101,11 @@ pub fn initial_model(
   }
 }
 
+/// Apply score desk messages.
+///
+/// This page accepts `page_context` during update because score and final-state
+/// messages write to the database. The generated page glue forwards that context
+/// without knowing it is a SQLite connection.
 pub fn update(
   page_context page_context: PageContext,
   model model: Model,

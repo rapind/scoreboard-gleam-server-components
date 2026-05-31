@@ -1,3 +1,9 @@
+//// Public game detail page.
+////
+//// The file name `games/id_.gleam` declares the `/games/:id` route. Generated
+//// Proute glue turns that dynamic path segment into `GamesIdRouteParams`, then
+//// this page decides how to parse and validate the id for scoreboard data.
+
 import generated/proute/public/page_input
 import generated/sql/server/games_sql
 import gleam/int
@@ -47,6 +53,10 @@ pub type Message {
   LoadFailed
 }
 
+/// Start the detail page during live navigation.
+///
+/// Route params stay as strings in generated code. Parsing them here keeps
+/// app-specific validation inside the page that understands the data.
 pub fn init(
   page_context page_context: PageContext,
   route_params route_params: page_input.GamesIdRouteParams,
@@ -59,6 +69,7 @@ pub fn init(
   }
 }
 
+/// Build the detail page synchronously for the first server-rendered document.
 pub fn initial_model(
   page_context page_context: PageContext,
   route_params route_params: page_input.GamesIdRouteParams,
@@ -76,6 +87,10 @@ pub fn initial_model(
   }
 }
 
+/// Load the domain data for a parsed game id.
+///
+/// The page exposes this helper for tests, but generated Proute glue only calls
+/// the conventional page functions above.
 pub fn load_game_data(
   page_context page_context: PageContext,
   id id: Int,
@@ -90,6 +105,7 @@ pub fn load_game_data(
   }
 }
 
+/// Apply messages produced by the detail page's own load effect.
 pub fn update(_model: Model, msg: Message) -> #(Model, Effect(Message)) {
   case msg {
     LoadedGame(game) -> #(Loaded(game:), effect.none())
@@ -98,6 +114,7 @@ pub fn update(_model: Model, msg: Message) -> #(Model, Effect(Message)) {
   }
 }
 
+/// Render the game detail state.
 pub fn view(model: Model) -> Element(Message) {
   case model {
     Loading ->

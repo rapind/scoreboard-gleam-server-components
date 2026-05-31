@@ -126,6 +126,8 @@ fn update(
 ) -> #(Model, Effect(Message)) {
   case msg {
     PathChanged(path) -> {
+      // Admin navigation uses the same generated route and page glue as public
+      // navigation. Authorization stays outside this mount.
       let loaded = load_path(db:, raw_path: path)
       #(
         initial_model(loaded),
@@ -134,6 +136,8 @@ fn update(
     }
 
     BroadcastReceived(broadcast) -> {
+      // This is receive-side broadcast policy: apply incoming game updates to
+      // the active admin page.
       let #(page, page_effect) =
         subscriptions.handle_broadcast(page: model.current_page, broadcast:)
       #(
@@ -143,6 +147,8 @@ fn update(
     }
 
     PageMsg(inner) -> {
+      // The page owns the mutation. After it returns, push-side broadcast policy
+      // decides whether that page message should fan out to other mounts.
       let #(page, page_effect) =
         pages.update(page_context: db, page: model.current_page, message: inner)
       broadcasts.publish_if_mutation(
@@ -261,6 +267,8 @@ fn load_path(db db: sqlight.Connection, raw_path raw_path: String) -> PathLoad {
 }
 
 fn parse_query_params(raw_path: String) -> page_input.QueryParams {
+  // The mount owns raw path handling. Pages receive the structured query bag
+  // through generated page dispatch.
   let without_fragment = case string.split(raw_path, "#") {
     [path, ..] -> path
     [] -> raw_path

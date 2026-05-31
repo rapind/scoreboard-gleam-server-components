@@ -1,3 +1,10 @@
+//// Public games page.
+////
+//// This is ordinary app code behind generated Proute glue. The generated
+//// `pages.gleam` module chooses this page for `Home | Games`, forwards the app
+//// `PageContext` and query params, then wraps this page's model and messages in
+//// the mount-wide generated union.
+
 import generated/proute/public/page_input
 import generated/sql/server/games_sql
 import gleam/int
@@ -40,6 +47,10 @@ pub type Message {
   LoadFailed
 }
 
+/// Start the page during live navigation.
+///
+/// Live navigation returns `Loading` immediately and performs database work in a
+/// Lustre effect, so the server component can keep its normal update loop.
 pub fn init(
   page_context: PageContext,
   _query_params: page_input.QueryParams,
@@ -47,6 +58,10 @@ pub fn init(
   #(Loading, load_games(page_context))
 }
 
+/// Build the page model synchronously for the first server-rendered document.
+///
+/// Server-rendered fallback HTML cannot wait for Lustre effects, so this page
+/// exposes the best model it can build before the WebSocket component starts.
 pub fn initial_model(
   page_context: PageContext,
   _query_params: page_input.QueryParams,
@@ -69,6 +84,10 @@ pub fn load_games_data(
   }
 }
 
+/// Apply messages produced by this page's own effects.
+///
+/// Broadcast handling is intentionally outside this function. The app-owned
+/// subscription policy decides when broadcasts should patch or reload pages.
 pub fn update(_model: Model, msg: Message) -> #(Model, Effect(Message)) {
   case msg {
     LoadedGames(games) -> #(Loaded(games:), effect.none())
@@ -76,6 +95,10 @@ pub fn update(_model: Model, msg: Message) -> #(Model, Effect(Message)) {
   }
 }
 
+/// Render only the page body.
+///
+/// The public mount renders the shared shell and maps this page's messages
+/// through generated page glue.
 pub fn view(model: Model) -> Element(Message) {
   case model {
     Loading ->
