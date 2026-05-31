@@ -4,6 +4,7 @@ target = "erlang"
 
 [dependencies]
 envoy = ">= 1.2.0 and < 2.0.0"
+dotenv_gleam = { path = "../../dotenv_gleam" }
 gleam_crypto = ">= 1.6.0 and < 2.0.0"
 gleam_erlang = ">= 1.0.0 and < 2.0.0"
 gleam_http = ">= 4.0.0 and < 5.0.0"

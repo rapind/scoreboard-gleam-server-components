@@ -1,4 +1,3 @@
-import envoy
 import gleam/bit_array
 import gleam/bytes_tree
 import gleam/erlang/application
@@ -21,6 +20,7 @@ import mist
 import server/admin/mount as admin_mount
 import server/auth
 import server/component_mount
+import server/config
 import server/context
 import server/public/mount as public_mount
 import server/session
@@ -28,16 +28,9 @@ import server/transport
 import sqlight
 
 pub fn main() -> Nil {
+  config.load_dotenv()
   let assert Ok(db) = sqlight.open("db/scoreboard.db")
-
-  let port = case envoy.get("PORT") {
-    Ok(p) ->
-      case int.parse(p) {
-        Ok(n) -> n
-        Error(Nil) -> 8080
-      }
-    Error(Nil) -> 8080
-  }
+  let port = config.port()
 
   case context.new(db) {
     Ok(server_context) -> {
