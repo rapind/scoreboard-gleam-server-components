@@ -268,8 +268,8 @@ async function testAdminSignIn(browserInstance) {
   log("=== Test 3: Admin sign-in and authorized mount access ===");
   const page = await browserInstance.newPage();
 
-  // Navigating to /admin without a session redirects to the sign-in page.
-  await page.goto(`${baseUrl}/admin`, { waitUntil: "domcontentloaded" });
+  // Navigating to /admin/games without a session redirects to the sign-in page.
+  await page.goto(`${baseUrl}/admin/games`, { waitUntil: "domcontentloaded" });
 
   // Wait for the sign-in form rendered by the public mount WebSocket.
   await signInCodeInput(page).waitFor({
@@ -285,7 +285,7 @@ async function testAdminSignIn(browserInstance) {
   await page.getByRole("button", { name: "Sign In" }).click();
 
   // After code verification the server sets a session cookie and redirects
-  // to /admin.  Wait for the admin mount content.
+  // to /admin/games. Wait for the admin mount content.
   await visibleInServerComponent(page, "h1", { hasText: "Score desk" }).waitFor({
     state: "visible",
     timeout: 15000,
@@ -321,7 +321,7 @@ async function testAdminMutationUpdatesPublicPage(browserInstance) {
   // Open an isolated context (no prior session cookie) and sign in as admin.
   const isolatedCtx = await browserInstance.browser().newContext();
   const adminPage = await isolatedCtx.newPage();
-  await adminPage.goto(`${baseUrl}/admin`, { waitUntil: "domcontentloaded" });
+  await adminPage.goto(`${baseUrl}/admin/games`, { waitUntil: "domcontentloaded" });
 
   // The sign-in form is delivered over the public WebSocket.
   await signInCodeInput(adminPage).waitFor({
@@ -388,7 +388,7 @@ async function testAdminMutationUpdatesTeamPage(browserInstance) {
 
   const isolatedCtx = await browserInstance.browser().newContext();
   const adminPage = await isolatedCtx.newPage();
-  await adminPage.goto(`${baseUrl}/admin`, { waitUntil: "domcontentloaded" });
+  await adminPage.goto(`${baseUrl}/admin/games`, { waitUntil: "domcontentloaded" });
   await signInCodeInput(adminPage).waitFor({
     state: "visible",
     timeout: 15000,
@@ -572,7 +572,7 @@ async function testCssComputedStyles(browserInstance) {
   // Use another isolated context, sign in, and test in dark mode.
   const adminCtx = await browserInstance.browser().newContext();
   const adminPage = await adminCtx.newPage();
-  await adminPage.goto(`${baseUrl}/admin`, { waitUntil: "domcontentloaded" });
+  await adminPage.goto(`${baseUrl}/admin/games`, { waitUntil: "domcontentloaded" });
   await signInCodeInput(adminPage).waitFor({
     state: "visible",
     timeout: 15000,

@@ -50,12 +50,13 @@ test_name: ssr_public_not_found_snapshot_test
 <details>
 <summary>What this page exercises</summary>
 <ul>
-<li>Route: unmatched public paths render the Not Found state inside the public mount.</li>
+<li>Route: unmatched public paths and the canonical not-found path render the Not Found state inside the public mount.</li>
 <li>Load: no page-specific database query runs.</li>
 <li>Live updates: the mount does not keep a broadcast subscription for this state.</li>
 </ul>
 </details>
 </section>
+<!-- lustre:map -->
 <main class="panel">
 <h1>Not found</h1>
 <p class="muted">This page does not exist.</p>

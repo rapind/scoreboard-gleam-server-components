@@ -1,6 +1,7 @@
 import gleam/erlang/process.{type Subject}
 import gleam/io
 import gleam/list
+import gleam/option.{type Option, None, Some}
 
 //
 // Types
@@ -150,6 +151,22 @@ pub fn subscribe(
   subscriptions subscriptions: List(BroadcastSubscription),
 ) -> Nil {
   process.send(registry.message_subject, Subscribe(subject:, subscriptions:))
+}
+
+/// Replace subscriptions when the runtime subject is available.
+///
+/// Server components learn their process subject after startup. This helper
+/// lets mounts ask for the current broadcast interests without caring whether
+/// the subject has been stored yet.
+pub fn replace_subscriptions(
+  registry registry: Registry,
+  subject subject: Option(Subject(Broadcast)),
+  subscriptions subscriptions: List(BroadcastSubscription),
+) -> Nil {
+  case subject {
+    Some(sub) -> subscribe(registry:, subject: sub, subscriptions:)
+    None -> Nil
+  }
 }
 
 pub fn publish(

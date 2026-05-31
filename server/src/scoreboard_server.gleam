@@ -1,4 +1,3 @@
-import envoy
 import gleam/bit_array
 import gleam/bytes_tree
 import gleam/erlang/application
@@ -21,6 +20,7 @@ import mist
 import server/admin/mount as admin_mount
 import server/auth
 import server/component_mount
+import server/config
 import server/context
 import server/public/mount as public_mount
 import server/session
@@ -28,16 +28,9 @@ import server/transport
 import sqlight
 
 pub fn main() -> Nil {
+  config.load_dotenv()
   let assert Ok(db) = sqlight.open("db/scoreboard.db")
-
-  let port = case envoy.get("PORT") {
-    Ok(p) ->
-      case int.parse(p) {
-        Ok(n) -> n
-        Error(Nil) -> 8080
-      }
-    Error(Nil) -> 8080
-  }
+  let port = config.port()
 
   case context.new(db) {
     Ok(server_context) -> {
@@ -866,14 +859,14 @@ fn handle_sign_in_post(
     Ok(req_with_body) -> {
       case bit_array.to_string(req_with_body.body) {
         Ok(body_string) -> process_sign_in_body(server_context, body_string)
-        Error(Nil) -> redirect_to_sign_in("/admin")
+        Error(Nil) -> redirect_to_sign_in("/admin/games")
       }
     }
     Error(error) -> {
       io.println_error(
         "sign_in: failed to read body: " <> string.inspect(error),
       )
-      redirect_to_sign_in("/admin")
+      redirect_to_sign_in("/admin/games")
     }
   }
 }
@@ -884,7 +877,7 @@ fn process_sign_in_body(
 ) -> Response(mist.ResponseData) {
   case uri.parse_query(body_string) {
     Ok(pairs) -> verify_credentials(server_context, pairs)
-    Error(Nil) -> redirect_to_sign_in("/admin")
+    Error(Nil) -> redirect_to_sign_in("/admin/games")
   }
 }
 
@@ -893,7 +886,7 @@ fn verify_credentials(
   pairs: List(#(String, String)),
 ) -> Response(mist.ResponseData) {
   let raw_return_to =
-    find_pair(pairs, "return_to") |> result.unwrap(or: "/admin")
+    find_pair(pairs, "return_to") |> result.unwrap(or: "/admin/games")
   let return_to = safe_admin_return_to(raw_return_to)
 
   case find_pair(pairs, "code") {
@@ -970,7 +963,7 @@ fn ws_admin(
 ) -> Response(mist.ResponseData) {
   let path = case transport.extract_path(req) {
     Ok(p) -> p
-    Error(Nil) -> "/admin"
+    Error(Nil) -> "/admin/games"
   }
 
   case check_admin_session(req, server_context) {
@@ -1031,11 +1024,11 @@ fn find_pair(
 
 fn safe_admin_return_to(path: String) -> String {
   case path {
-    "/admin" -> path
+    "/admin" -> "/admin"
     _ ->
       case string.starts_with(path, "/admin/") {
         True -> path
-        _ -> "/admin"
+        _ -> "/admin/games"
       }
   }
 }

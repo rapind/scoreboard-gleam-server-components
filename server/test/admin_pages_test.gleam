@@ -1,3 +1,4 @@
+import generated/proute/admin/pages as admin_pages
 import generated/sql/server/games_sql
 import gleam/list
 import gleam/option
@@ -139,13 +140,15 @@ pub fn admin_mount_render_includes_score_desk_test() -> Nil {
   let registry = broadcast.spawn_registry()
   let app = admin_mount.app(db, registry)
 
-  let #(model, _effect) = app.init("/admin")
+  let #(model, _effect) = app.init("/admin/games")
   let assert Ok(games) = admin_page.list_admin_games_data(db:)
   let assert Ok(teams) = admin_page.list_teams_data(db)
   let #(loaded, _) =
     app.update(
       model,
-      admin_mount.AdminGamesMsg(admin_page.GamesLoaded(games:, teams:)),
+      admin_mount.PageMsg(
+        admin_pages.AdminGamesMsg(admin_page.GamesLoaded(games:, teams:)),
+      ),
     )
 
   let rendered = element.to_string(app.view(loaded))

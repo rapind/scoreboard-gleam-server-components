@@ -52,12 +52,13 @@ test_name: ssr_admin_not_found_snapshot_test
 <details>
 <summary>What this page exercises</summary>
 <ul>
-<li>Route: unmatched admin paths render the Not Found state inside the admin mount.</li>
+<li>Route: unmatched admin paths and the canonical not-found path render the Not Found state inside the admin mount.</li>
 <li>Load: no admin data is queried for this state.</li>
 <li>Live updates: no broadcast subscription is needed for this state.</li>
 </ul>
 </details>
 </section>
+<!-- lustre:map -->
 <main class="panel">
 <h1>Not found</h1>
 <p class="muted">This page does not exist.</p>

@@ -1,3 +1,4 @@
+import generated/proute/admin/pages as admin_pages
 import gleam/bit_array
 import gleam/erlang/process
 import gleam/result
@@ -54,6 +55,25 @@ pub fn games_page_returns_correct_shell_via_http_test() -> Nil {
   should.equal(string.contains(body_str, "path=\"/games\""), True)
   should.equal(
     string.contains(body_str, "route=\"/lustre/ws/public?path=%2Fgames\""),
+    True,
+  )
+}
+
+pub fn home_page_returns_games_entry_via_http_test() -> Nil {
+  let assert Ok(db) = test_db.setup()
+  let server = production_server(db, port_base + 4)
+
+  let result = http_get("localhost", port_base + 4, "/")
+  process.send_exit(to: server.pid)
+
+  let assert Ok(#(status, _headers, body)) = result
+  let body_str = bit_array.to_string(body) |> result.unwrap(or: "")
+  should.equal(status, 200)
+  should.equal(string.contains(body_str, "Scoreboard"), True)
+  should.equal(string.contains(body_str, "Toronto Towers"), True)
+  should.equal(string.contains(body_str, "path=\"/\""), True)
+  should.equal(
+    string.contains(body_str, "route=\"/lustre/ws/public?path=%2F\""),
     True,
   )
 }
@@ -187,27 +207,31 @@ fn publish_admin_score_update(
   registry: broadcast.Registry,
 ) -> Result(Nil, Nil) {
   let app = admin_mount.app(db, registry)
-  let #(model, _effect) = app.init("/admin")
+  let #(model, _effect) = app.init("/admin/games")
   use teams <- result.try(admin_page.list_teams_data(db))
   use games <- result.try(admin_page.list_admin_games_data(db:))
   let #(loaded, _effect) =
     app.update(
       model,
-      admin_mount.AdminGamesMsg(admin_page.GamesLoaded(games:, teams:)),
+      admin_mount.PageMsg(
+        admin_pages.AdminGamesMsg(admin_page.GamesLoaded(games:, teams:)),
+      ),
     )
   let #(_updated, _effect) =
     app.update(
       loaded,
-      admin_mount.AdminGamesMsg(
-        admin_page.ScoreUpdated(admin_page.AdminGame(
-          id: 1,
-          home_code: "TOR",
-          away_code: "MTL",
-          home_score: 99,
-          away_score: 0,
-          period: "Final",
-          is_final: True,
-        )),
+      admin_mount.PageMsg(
+        admin_pages.AdminGamesMsg(
+          admin_page.ScoreUpdated(admin_page.AdminGame(
+            id: 1,
+            home_code: "TOR",
+            away_code: "MTL",
+            home_score: 99,
+            away_score: 0,
+            period: "Final",
+            is_final: True,
+          )),
+        ),
       ),
     )
   Ok(Nil)

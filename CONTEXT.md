@@ -204,7 +204,7 @@ _Avoid_: Page dispatcher, view-only module
 - Page views are **Server page** code in the baseline.
 - **Route models** are **Server target** code.
 - **Route wiring** may live under generated source directories.
-- **Route wiring** lives under `generated/routes`.
+- **Proute wiring** lives under `generated/proute`.
 - The **Baseline app** uses the **Page convention** with Lustre server component transport.
 - **Server pages** live under `server/src/server/{public,admin}/pages`.
 - **Server page** module paths mirror Mount URL paths.
@@ -297,8 +297,8 @@ _Avoid_: Page dispatcher, view-only module
 > **Dev:** "Does **Route wiring** need `ToServer` or `ToClient`?"
 > **Domain expert:** "No. Lustre server components own client-server communication through HTML and JSON diffs."
 >
-> **Dev:** "Should route wiring live under generated per-Mount subtrees?"
-> **Domain expert:** "No. Route wiring is a generated feature and lives under `generated/routes`."
+> **Dev:** "Should route and page wiring live under generated per-Mount subtrees?"
+> **Domain expert:** "Yes. Proute owns more than route parsing now, so mount-specific generated modules live under `generated/proute/{mount}`."
 >
 > **Dev:** "Should navigation change Lustre's server component route?"
 > **Domain expert:** "No. The server component route is the transport route; navigation changes the **Path attribute**."

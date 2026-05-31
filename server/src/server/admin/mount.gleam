@@ -1,32 +1,56 @@
-import generated/routes/admin.{type Route, AdminGames, NotFound}
-import gleam/erlang/process
+//// Admin server-component mount.
+////
+//// This mount starts after the HTTP layer has already checked the admin
+//// session. From this point on the module can focus on admin runtime wiring:
+//// generated routes parse the URL, generated page glue chooses the active page,
+//// page modules own page state, and this mount owns the shared admin shell plus
+//// broadcast fanout.
+////
+//// The admin tree is deliberately shaped like the public tree. `/admin` and
+//// `/admin/games` are distinct routes, but both render the score desk workflow.
+//// That teaches the route rule without hiding it behind a generated alias.
+
+import generated/proute/admin/pages
+import generated/proute/admin/routes
+import gleam/option.{None}
 import lustre
 import lustre/attribute
 import lustre/component
 import lustre/effect.{type Effect}
 import lustre/element
 import lustre/element/html
-import lustre/server_component
-import server/admin/pages/games as games_page
 import server/broadcast.{type Broadcast, type Registry}
+import server/runtime/server_component_broadcast
 import server/ui
 import sqlight
 
+/// State for the whole admin mount.
+///
+/// The page model tells us what to render. The route tells us why that page is
+/// active, which matters for explanations, active nav, and routes like
+/// `AdminHome | AdminGames` that share one workflow.
 pub type Model {
-  Model(current_page: Page)
+  Model(current_page: pages.Page, current_route: routes.Route)
 }
 
-pub type Page {
-  AdminGamesPage(model: games_page.Model)
-  AdminNotFoundPage
-}
-
+/// Messages handled by the admin mount.
+///
+/// Path changes come from browser navigation, broadcasts come from score changes
+/// in any tab, and `PageMsg` carries generated child page messages.
 pub type Message {
   PathChanged(path: String)
   BroadcastReceived(broadcast: Broadcast)
-  AdminGamesMsg(msg: games_page.Message)
+  PageMsg(msg: pages.Message)
 }
 
+//
+// Entry Points
+//
+
+/// Build the authorized admin Lustre server-component app.
+///
+/// Authorization happens before this app is rendered. This function only wires
+/// the live server component behavior for an already-authorized admin session.
 pub fn app(
   db db: sqlight.Connection,
   registry registry: Registry,
@@ -43,17 +67,40 @@ pub fn app(
   )
 }
 
+/// Render the admin shell synchronously for the HTTP fallback document.
+///
+/// The caller is responsible for checking authorization before rendering this
+/// mount. Keeping auth outside this module makes the mount easier to read:
+/// every route here assumes the user is allowed to see admin UI.
+pub fn ssr_view(
+  db db: sqlight.Connection,
+  path path: String,
+) -> element.Element(Message) {
+  pages.load_path(db:, raw_path: path)
+  |> initial_model
+  |> view
+}
+
+//
+// Component Lifecycle
+//
+
+// Initialize from the path written into the admin custom element. The generated
+// route module decides whether this is the score desk or a mount-local 404.
 fn init(
   db db: sqlight.Connection,
   registry registry: Registry,
   initial_path initial_path: String,
 ) -> #(Model, Effect(Message)) {
-  let route = admin.parse_path(initial_path)
-  let model = load_route(db:, route:)
-  let sub_effect = subscribe_effect(registry:, route:)
+  let loaded = pages.load_path(db:, raw_path: initial_path)
+  let model = initial_model(loaded)
+  let sub_effect =
+    subscribe_effect(registry:, subscriptions: loaded.subscriptions)
   #(model, sub_effect)
 }
 
+// Handle the admin mount's live behavior: route changes, game broadcasts, and
+// score desk updates that may publish new broadcasts.
 fn update(
   db db: sqlight.Connection,
   registry registry: Registry,
@@ -62,50 +109,41 @@ fn update(
 ) -> #(Model, Effect(Message)) {
   case msg {
     PathChanged(path) -> #(
-      load_route(db:, route: admin.parse_path(path)),
+      pages.load_path(db:, raw_path: path) |> initial_model,
       effect.none(),
     )
 
     BroadcastReceived(broadcast) -> {
-      case model.current_page {
-        AdminGamesPage(page_model) -> {
-          let #(new_model, _) =
-            games_page.handle_broadcast(page_model, broadcast)
-          #(Model(current_page: AdminGamesPage(new_model)), effect.none())
-        }
-        AdminNotFoundPage -> #(model, effect.none())
-      }
+      let #(page, page_effect) =
+        pages.handle_broadcast(page: model.current_page, broadcast:)
+      #(Model(..model, current_page: page), effect.map(page_effect, PageMsg))
     }
 
-    AdminGamesMsg(inner) -> {
-      case model.current_page {
-        AdminGamesPage(page_model) -> {
-          let #(new_model, page_effect) =
-            games_page.update(db, page_model, inner)
-          publish_if_mutation(registry:, msg: inner, old_model: page_model)
-          #(
-            Model(current_page: AdminGamesPage(new_model)),
-            effect.map(page_effect, AdminGamesMsg),
-          )
-        }
-        AdminNotFoundPage -> #(model, effect.none())
-      }
+    PageMsg(inner) -> {
+      let #(page, page_effect) =
+        pages.update(db:, registry:, page: model.current_page, message: inner)
+      #(Model(..model, current_page: page), effect.map(page_effect, PageMsg))
     }
   }
 }
 
-pub fn ssr_view(
-  db db: sqlight.Connection,
-  path path: String,
-) -> element.Element(Message) {
-  admin.parse_path(path)
-  |> load_route(db:, route: _)
-  |> view
-}
+//
+// Shell Rendering
+//
 
-fn explainer(route: Route) -> element.Element(Message) {
+// Explain the current admin route in the demo UI. The text is intentionally
+// explicit because this app doubles as documentation for the architecture.
+fn explainer(route: routes.Route) -> element.Element(Message) {
   case route {
-    AdminGames ->
+    routes.AdminHome ->
+      ui.page_explainer("What this page exercises", [
+        "Route: the admin homepage is declared by home_.gleam and renders the score desk entry point.",
+        "Load: the score desk loads editable games and team lookup data from SQLite.",
+        "Mutations: score and final-state changes run on the server and return updated admin models.",
+        "Broadcast: successful mutations publish game events to public pages and other admin tabs.",
+        "Fanout: open score desks subscribe to all games so another tab patches the same cards.",
+      ])
+    routes.AdminGames ->
       ui.page_explainer("What this page exercises", [
         "Route: the admin server component mounts at /admin/games after the session cookie is accepted.",
         "Load: the score desk loads editable games and team lookup data from SQLite.",
@@ -113,15 +151,17 @@ fn explainer(route: Route) -> element.Element(Message) {
         "Broadcast: successful mutations publish game events to public pages and other admin tabs.",
         "Fanout: open score desks subscribe to all games so another tab patches the same cards.",
       ])
-    NotFound ->
+    routes.NotFound ->
       ui.page_explainer("What this page exercises", [
-        "Route: unmatched admin paths render the Not Found state inside the admin mount.",
+        "Route: unmatched admin paths and the canonical not-found path render the Not Found state inside the admin mount.",
         "Load: no admin data is queried for this state.",
         "Live updates: no broadcast subscription is needed for this state.",
       ])
   }
 }
 
+// Render the shared admin shell around the active page. The shell stays stable
+// while path changes swap the page model underneath it.
 fn view(model: Model) -> element.Element(Message) {
   html.div([attribute.class("scoreboard-app admin-shell")], [
     html.header([attribute.class("topbar")], [
@@ -135,24 +175,15 @@ fn view(model: Model) -> element.Element(Message) {
       html.nav([attribute.class("nav")], [
         ui.nav_link("/games", "Games", False),
         ui.nav_link("/standings", "Standings", False),
-        ui.nav_link("/admin/games", "Admin", True),
+        ui.nav_link(routes.admin_games_path(), "Admin", True),
         ui.sign_out_button(),
         ui.theme_switch(),
       ]),
     ]),
-    case model.current_page {
-      AdminGamesPage(page_model) -> {
-        html.div([], [
-          explainer(AdminGames),
-          element.map(games_page.view(page_model), AdminGamesMsg),
-        ])
-      }
-      AdminNotFoundPage ->
-        html.div([], [
-          explainer(NotFound),
-          ui.not_found_view(),
-        ])
-    },
+    html.div([], [
+      explainer(model.current_route),
+      element.map(pages.view(model.current_page), PageMsg),
+    ]),
   ])
 }
 
@@ -160,59 +191,26 @@ fn view(model: Model) -> element.Element(Message) {
 // Broadcast
 //
 
+// Subscribe score desk routes to all game updates. The not-found route does not
+// display live game state, so it does not need a listener.
 fn subscribe_effect(
   registry registry: Registry,
-  route route: Route,
+  subscriptions subscriptions: List(broadcast.BroadcastSubscription),
 ) -> Effect(Message) {
-  case route {
-    AdminGames ->
-      server_component.select(fn(_dispatch, subject) {
-        broadcast.subscribe(registry:, subject:, subscriptions: [
-          broadcast.AllGames,
-        ])
-        process.new_selector()
-        |> process.select(for: subject)
-        |> process.map_selector(fn(b) { BroadcastReceived(b) })
-        |> fn(sel) { sel }
-      })
-    NotFound -> effect.none()
-  }
+  server_component_broadcast.subscribe_effect(
+    registry:,
+    subscriptions:,
+    on_subject: fn(_subject) { None },
+    on_broadcast: BroadcastReceived,
+  )
 }
 
-fn load_route(db db: sqlight.Connection, route route: Route) -> Model {
-  case route {
-    AdminGames ->
-      Model(current_page: AdminGamesPage(games_page.initial_model(db)))
-    NotFound -> Model(current_page: AdminNotFoundPage)
-  }
-}
+//
+// Route Loading
+//
 
-fn publish_if_mutation(
-  registry registry: Registry,
-  msg msg: games_page.Message,
-  old_model old_model: games_page.Model,
-) -> Nil {
-  let teams = case old_model {
-    games_page.Loaded(data) -> data.teams
-    _ -> []
-  }
-  case msg {
-    games_page.ScoreUpdated(game) ->
-      broadcast.publish(
-        registry:,
-        broadcast: broadcast.GameUpdated(game: games_page.admin_game_to_live(
-          game,
-          teams,
-        )),
-      )
-    games_page.GameFinalized(game) ->
-      broadcast.publish(
-        registry:,
-        broadcast: broadcast.GameUpdated(game: games_page.admin_game_to_live(
-          game,
-          teams,
-        )),
-      )
-    _ -> Nil
-  }
+// Adapt generated page loading into the admin mount model. The generated module
+// owns route parsing and page selection; this mount owns the shell model.
+fn initial_model(loaded: pages.PathLoad) -> Model {
+  Model(current_page: loaded.page, current_route: loaded.route)
 }

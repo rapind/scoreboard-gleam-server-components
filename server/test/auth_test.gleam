@@ -179,7 +179,7 @@ fn sign_in(port: Int) -> String {
       "localhost",
       port,
       "/sign_in",
-      "code=A1Z9Q&return_to=%2Fadmin",
+      "code=A1Z9Q&return_to=%2Fadmin%2Fgames",
     )
   extract_cookie_value(headers)
 }
@@ -197,6 +197,19 @@ pub fn unauthenticated_admin_redirects_to_sign_in_test() -> Nil {
   should.equal(string.contains(location, "/sign_in?return_to="), True)
 }
 
+pub fn unauthenticated_admin_home_redirects_to_sign_in_test() -> Nil {
+  let assert Ok(db) = test_db.setup()
+  let server = production_server(db, 20_010 + 40)
+
+  let result = http_get("localhost", 20_010 + 40, "/admin")
+  process.send_exit(to: server.pid)
+
+  let assert Ok(#(status, headers, _body)) = result
+  should.equal(status, 302)
+  let location = find_header(headers, "location") |> result.unwrap(or: "")
+  should.equal(string.contains(location, "return_to=%2Fadmin"), True)
+}
+
 pub fn sign_in_with_valid_code_sets_cookie_test() -> Nil {
   let assert Ok(db) = test_db.setup()
   let server = production_server(db, 20_011)
@@ -206,7 +219,7 @@ pub fn sign_in_with_valid_code_sets_cookie_test() -> Nil {
       "localhost",
       20_011,
       "/sign_in",
-      "code=A1Z9Q&return_to=%2Fadmin",
+      "code=A1Z9Q&return_to=%2Fadmin%2Fgames",
     )
   process.send_exit(to: server.pid)
 
@@ -225,7 +238,7 @@ pub fn sign_in_with_invalid_code_redirects_test() -> Nil {
       "localhost",
       20_012,
       "/sign_in",
-      "code=WRONG&return_to=%2Fadmin",
+      "code=WRONG&return_to=%2Fadmin%2Fgames",
     )
   process.send_exit(to: server.pid)
 
@@ -245,6 +258,25 @@ pub fn sign_in_with_return_to_not_admin_falls_back_test() -> Nil {
       20_013,
       "/sign_in",
       "code=A1Z9Q&return_to=%2Fevil.com",
+    )
+  process.send_exit(to: server.pid)
+
+  let assert Ok(#(status, headers, _body)) = result
+  should.equal(status, 302)
+  let location = find_header(headers, "location") |> result.unwrap(or: "")
+  should.equal(location, "/admin/games")
+}
+
+pub fn sign_in_with_admin_home_return_to_is_allowed_test() -> Nil {
+  let assert Ok(db) = test_db.setup()
+  let server = production_server(db, 20_013 + 40)
+
+  let result =
+    http_post_form(
+      "localhost",
+      20_013 + 40,
+      "/sign_in",
+      "code=A1Z9Q&return_to=%2Fadmin",
     )
   process.send_exit(to: server.pid)
 
@@ -272,7 +304,8 @@ pub fn unauthenticated_ws_admin_rejected_test() -> Nil {
   let assert Ok(db) = test_db.setup()
   let server = production_server(db, 20_015)
 
-  let result = http_get("localhost", 20_015, "/lustre/ws/admin?path=%2Fadmin")
+  let result =
+    http_get("localhost", 20_015, "/lustre/ws/admin?path=%2Fadmin%2Fgames")
   process.send_exit(to: server.pid)
 
   let assert Ok(#(status, _headers, _body)) = result
@@ -284,7 +317,8 @@ pub fn authorized_admin_document_test() -> Nil {
   let server = production_server(db, 20_016)
   let cookie_value = sign_in(20_016)
 
-  let result = http_get_with_cookie("localhost", 20_016, "/admin", cookie_value)
+  let result =
+    http_get_with_cookie("localhost", 20_016, "/admin/games", cookie_value)
   process.send_exit(to: server.pid)
 
   let assert Ok(#(status, _headers, body)) = result
@@ -320,7 +354,7 @@ pub fn unauthorized_admin_document_test() -> Nil {
   let assert Ok(db) = test_db.setup()
   let server = production_server(db, 20_017)
 
-  let result = http_get("localhost", 20_017, "/admin")
+  let result = http_get("localhost", 20_017, "/admin/games")
   process.send_exit(to: server.pid)
 
   let assert Ok(#(status, headers, _body)) = result
@@ -353,7 +387,7 @@ pub fn authorized_ws_admin_succeeds_test() -> Nil {
     ws_connect_cookie(
       "localhost",
       20_019,
-      "%2Fadmin",
+      "%2Fadmin%2Fgames",
       session.session_cookie,
       cookie_value,
     )
