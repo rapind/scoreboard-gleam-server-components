@@ -2,4 +2,7 @@
 ////
 //// The public mount renders the games page for this route.
 
-pub const path = "/"
+/// Marker type for page-tree route discovery.
+pub type RouteSource {
+  RouteSource
+}

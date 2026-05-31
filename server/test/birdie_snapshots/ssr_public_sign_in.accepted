@@ -1,6 +1,8 @@
 ---
 version: 2.0.0
 title: ssr public sign in
+file: ./test/ssr_snapshot_test.gleam
+test_name: ssr_public_sign_in_snapshot_test
 ---
 <div class="scoreboard-app">
 <header class="topbar">

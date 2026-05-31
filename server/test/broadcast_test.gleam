@@ -1,3 +1,5 @@
+import generated/proute/admin/pages as admin_pages
+import generated/proute/public/pages as public_pages
 import gleam/erlang/process
 import gleam/list
 import gleam/option
@@ -241,22 +243,26 @@ pub fn admin_mount_publishes_after_score_updated_test() -> Nil {
   let #(loaded, _) =
     app.update(
       model,
-      admin_mount.AdminGamesMsg(admin_page.GamesLoaded(games:, teams:)),
+      admin_mount.PageMsg(
+        admin_pages.AdminGamesMsg(admin_page.GamesLoaded(games:, teams:)),
+      ),
     )
 
   let #(_, _) =
     app.update(
       loaded,
-      admin_mount.AdminGamesMsg(
-        admin_page.ScoreUpdated(admin_page.AdminGame(
-          id: 1,
-          home_code: "TOR",
-          away_code: "MTL",
-          home_score: 5,
-          away_score: 2,
-          period: "3rd",
-          is_final: False,
-        )),
+      admin_mount.PageMsg(
+        admin_pages.AdminGamesMsg(
+          admin_page.ScoreUpdated(admin_page.AdminGame(
+            id: 1,
+            home_code: "TOR",
+            away_code: "MTL",
+            home_score: 5,
+            away_score: 2,
+            period: "3rd",
+            is_final: False,
+          )),
+        ),
       ),
     )
 
@@ -276,7 +282,9 @@ pub fn standings_reload_on_finalized_broadcast_test() -> Nil {
   let #(loaded, _) =
     app.update(
       model,
-      mount.StandingsPageMsg(standings_page.LoadedStandings(data)),
+      mount.PageMsg(
+        public_pages.StandingsPageMsg(standings_page.LoadedStandings(data)),
+      ),
     )
 
   // Receive a finalized GameUpdated broadcast through the mount
@@ -288,7 +296,7 @@ pub fn standings_reload_on_finalized_broadcast_test() -> Nil {
 
   // The standings page should be set to Loading (reload)
   case reloaded.current_page {
-    mount.StandingsPage(standings_page.Loading) -> Nil
+    public_pages.StandingsPage(standings_page.Loading) -> Nil
     _ -> panic as "expected StandingsPage Loading for reload"
   }
 }
@@ -307,7 +315,9 @@ pub fn standings_reloads_on_non_final_update_test() -> Nil {
   let #(loaded, _) =
     app.update(
       model,
-      mount.StandingsPageMsg(standings_page.LoadedStandings(data)),
+      mount.PageMsg(
+        public_pages.StandingsPageMsg(standings_page.LoadedStandings(data)),
+      ),
     )
 
   // Non-final GameUpdated — should reload because subscription is AllGames
@@ -318,7 +328,7 @@ pub fn standings_reloads_on_non_final_update_test() -> Nil {
     )
 
   case reloaded.current_page {
-    mount.StandingsPage(standings_page.Loading) -> Nil
+    public_pages.StandingsPage(standings_page.Loading) -> Nil
     _ -> panic as "expected StandingsPage Loading for reload"
   }
 }
@@ -335,7 +345,12 @@ pub fn team_page_broadcast_triggers_reload_through_mount_test() -> Nil {
   let #(model, _) = app.init("/teams/toronto-towers")
   let assert Ok(#(team, games)) = team_page.load_team_data(db, "toronto-towers")
   let #(loaded, _) =
-    app.update(model, mount.TeamPageMsg(team_page.LoadedTeam(team:, games:)))
+    app.update(
+      model,
+      mount.PageMsg(
+        public_pages.TeamPageMsg(team_page.LoadedTeam(team:, games:)),
+      ),
+    )
 
   // GameUpdated for TOR-involving game that exists in test DB (id 1)
   let live =
@@ -358,7 +373,7 @@ pub fn team_page_broadcast_triggers_reload_through_mount_test() -> Nil {
   // Team page stays Loaded (game-card patch applied immediately)
   // A reload effect is also scheduled for aggregate stats
   case reloaded.current_page {
-    mount.TeamPage(team_page.Loaded(..)) -> Nil
+    public_pages.TeamPage(team_page.Loaded(..)) -> Nil
     _ -> panic as "expected TeamPage Loaded after broadcast"
   }
 }
@@ -371,7 +386,12 @@ pub fn store_subject_subscribes_current_loaded_team_page_test() -> Nil {
   let #(model, _) = app.init("/teams/toronto-towers")
   let assert Ok(#(team, games)) = team_page.load_team_data(db, "toronto-towers")
   let #(loaded, _) =
-    app.update(model, mount.TeamPageMsg(team_page.LoadedTeam(team:, games:)))
+    app.update(
+      model,
+      mount.PageMsg(
+        public_pages.TeamPageMsg(team_page.LoadedTeam(team:, games:)),
+      ),
+    )
   let subject = process.new_subject()
   let #(_, _) = app.update(loaded, mount.StoreSubject(subject))
 

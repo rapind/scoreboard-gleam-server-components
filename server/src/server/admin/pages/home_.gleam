@@ -2,4 +2,7 @@
 ////
 //// The admin mount renders the score desk page for this route.
 
-pub const path = "/admin"
+/// Marker type for page-tree route discovery.
+pub type RouteSource {
+  RouteSource
+}

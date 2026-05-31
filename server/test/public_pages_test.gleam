@@ -1,3 +1,4 @@
+import generated/proute/public/pages as public_pages
 import gleam/string
 import gleeunit/should
 import lustre/element
@@ -101,25 +102,29 @@ pub fn path_change_loads_new_page_test() -> Nil {
   // Start at /games with the same synchronously loaded model used by SSR fallback.
   let #(model, _init_effect) = app.init("/games")
   case model.current_page {
-    mount.GamesPage(games.Loaded(_)) -> Nil
+    public_pages.GamesPage(games.Loaded(_)) -> Nil
     _ -> panic as "expected GamesPage Loaded"
   }
 
   // Path change to /standings.
   let #(path_model, _) = app.update(model, mount.PathChanged("/standings"))
   case path_model.current_page {
-    mount.StandingsPage(standings_page.Loading) -> Nil
+    public_pages.StandingsPage(standings_page.Loading) -> Nil
     _ -> panic as "expected StandingsPage Loading after path change"
   }
 
   // Load standings data and dispatch the page message.
   let assert Ok(standings_data) = standings_page.load_standings_data(db)
   let standings_msg =
-    mount.StandingsPageMsg(standings_page.LoadedStandings(standings_data))
+    mount.PageMsg(
+      public_pages.StandingsPageMsg(standings_page.LoadedStandings(
+        standings_data,
+      )),
+    )
   let #(final_model, _) = app.update(path_model, standings_msg)
 
   let rendered = case final_model.current_page {
-    mount.StandingsPage(loaded) -> inspect(standings_page.view(loaded))
+    public_pages.StandingsPage(loaded) -> inspect(standings_page.view(loaded))
     _ -> panic as "expected loaded StandingsPage"
   }
   should.equal(string.contains(rendered, "Toronto Towers"), True)

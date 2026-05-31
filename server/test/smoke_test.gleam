@@ -1,3 +1,4 @@
+import generated/proute/admin/pages as admin_pages
 import gleam/bit_array
 import gleam/erlang/process
 import gleam/result
@@ -212,21 +213,25 @@ fn publish_admin_score_update(
   let #(loaded, _effect) =
     app.update(
       model,
-      admin_mount.AdminGamesMsg(admin_page.GamesLoaded(games:, teams:)),
+      admin_mount.PageMsg(
+        admin_pages.AdminGamesMsg(admin_page.GamesLoaded(games:, teams:)),
+      ),
     )
   let #(_updated, _effect) =
     app.update(
       loaded,
-      admin_mount.AdminGamesMsg(
-        admin_page.ScoreUpdated(admin_page.AdminGame(
-          id: 1,
-          home_code: "TOR",
-          away_code: "MTL",
-          home_score: 99,
-          away_score: 0,
-          period: "Final",
-          is_final: True,
-        )),
+      admin_mount.PageMsg(
+        admin_pages.AdminGamesMsg(
+          admin_page.ScoreUpdated(admin_page.AdminGame(
+            id: 1,
+            home_code: "TOR",
+            away_code: "MTL",
+            home_score: 99,
+            away_score: 0,
+            period: "Final",
+            is_final: True,
+          )),
+        ),
       ),
     )
   Ok(Nil)

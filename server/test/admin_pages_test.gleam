@@ -1,3 +1,4 @@
+import generated/proute/admin/pages as admin_pages
 import generated/sql/server/games_sql
 import gleam/list
 import gleam/option
@@ -145,7 +146,9 @@ pub fn admin_mount_render_includes_score_desk_test() -> Nil {
   let #(loaded, _) =
     app.update(
       model,
-      admin_mount.AdminGamesMsg(admin_page.GamesLoaded(games:, teams:)),
+      admin_mount.PageMsg(
+        admin_pages.AdminGamesMsg(admin_page.GamesLoaded(games:, teams:)),
+      ),
     )
 
   let rendered = element.to_string(app.view(loaded))
