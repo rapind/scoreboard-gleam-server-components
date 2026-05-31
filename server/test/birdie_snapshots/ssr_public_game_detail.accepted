@@ -1,0 +1,92 @@
+---
+version: 2.0.0
+title: ssr public game detail
+file: ./test/ssr_snapshot_test.gleam
+test_name: ssr_public_game_detail_snapshot_test
+---
+<div class="scoreboard-app">
+<header class="topbar">
+<div class="brand">
+<span class="brand-mark">S</span>
+<div>
+<strong>Scoreboard</strong>
+<p class="muted">Public scores</p>
+</div>
+</div>
+<nav class="nav">
+<a class="active" href="/games">Games</a>
+<a href="/standings">Standings</a>
+<a href="/sign_in">Sign In</a>
+<label class="theme-switch">
+<svg xmlns="http://www.w3.org/2000/svg" aria-label="Light mode" class="theme-icon" fill="none" height="16" role="img" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" width="16">
+<circle cx="12" cy="12" r="5">
+</circle>
+<line x1="12" x2="12" y1="1" y2="3">
+</line>
+<line x1="12" x2="12" y1="21" y2="23">
+</line>
+<line x1="4.22" x2="5.64" y1="4.22" y2="5.64">
+</line>
+<line x1="18.36" x2="19.78" y1="18.36" y2="19.78">
+</line>
+<line x1="1" x2="3" y1="12" y2="12">
+</line>
+<line x1="21" x2="23" y1="12" y2="12">
+</line>
+<line x1="4.22" x2="5.64" y1="19.78" y2="18.36">
+</line>
+<line x1="18.36" x2="19.78" y1="5.64" y2="4.22">
+</line>
+</svg>
+<input role="switch" type="checkbox">
+<svg xmlns="http://www.w3.org/2000/svg" aria-label="Dark mode" class="theme-icon" fill="none" height="16" role="img" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" width="16">
+<path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z">
+</path>
+</svg>
+</label>
+</nav>
+</header>
+<section class="page-explainer">
+<details>
+<summary>What this page exercises</summary>
+<ul>
+<li>Route: the public mount parses game id 1 from /games/:id.</li>
+<li>Load: the server component loads the selected game detail from SQLite.</li>
+<li>Live updates: the route subscribes to this game before the load finishes, then refines the subscription after the model is loaded.</li>
+<li>Render: score and status changes patch the open detail view without a page reload.</li>
+</ul>
+</details>
+</section>
+<!-- lustre:map -->
+<main>
+<section class="panel">
+<div class="section-head">
+<div>
+<h1>Game detail</h1>
+<span>
+</span>
+</div>
+</div>
+<div>
+<div class="game-card">
+<div class="team-row">
+<a href="/teams/montréal-meteors">
+<strong>Montreal Meteors</strong>
+</a>
+<span class="score">2</span>
+</div>
+<div class="team-row">
+<a href="/teams/toronto-towers">
+<strong>Toronto Towers</strong>
+</a>
+<span class="score">4</span>
+</div>
+<span class="badge live">3rd</span>
+</div>
+<h2>Scoring summary</h2>
+<ul>
+</ul>
+</div>
+</section>
+</main>
+</div>

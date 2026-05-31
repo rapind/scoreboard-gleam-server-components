@@ -53,6 +53,18 @@ pub fn init(db db: Connection, id id: String) -> #(Model, Effect(Message)) {
   }
 }
 
+pub fn initial_model(db db: Connection, id id: String) -> Model {
+  case int.parse(id) {
+    Ok(n) ->
+      case load_game_data(db:, id: n) {
+        Ok(game) -> Loaded(game:)
+        Error(RowNotFound) -> NotFound
+        Error(DatabaseError) -> Failed
+      }
+    Error(Nil) -> NotFound
+  }
+}
+
 pub fn load_game_data(
   db db: Connection,
   id id: Int,

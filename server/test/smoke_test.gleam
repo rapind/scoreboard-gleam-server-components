@@ -24,9 +24,8 @@ const test_key_b64 = "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
 // or a close approximation, hits the relevant endpoint, and verifies the
 // response.
 //
-// Public HTTP routes serve a Lustre server component shell document with the
-// correct route/path attributes. Actual page content arrives through the
-// public WebSocket after the browser client runtime mounts.
+// Public HTTP routes serve a Lustre server component shell with a real SSR
+// fallback. The browser runtime takes over after the WebSocket mount.
 //
 
 // Port base to avoid collision with auth_test (20_010 .. 20_019).
@@ -35,9 +34,8 @@ const port_base = 20_100
 //
 // Public HTTP page loads
 //
-// These verify the HTTP-level document shell: status 200, the correct path
-// attribute, and the runtime script tag. Page data is smoke-tested through
-// WebSocket in admin_score_update_reaches_subscribed_public_ws_test below.
+// These verify the HTTP-level document shell and fallback content: status 200,
+// the correct path attribute, the route attribute, and meaningful page HTML.
 //
 
 pub fn games_page_returns_correct_shell_via_http_test() -> Nil {
@@ -51,6 +49,8 @@ pub fn games_page_returns_correct_shell_via_http_test() -> Nil {
   let body_str = bit_array.to_string(body) |> result.unwrap(or: "")
   should.equal(status, 200)
   should.equal(string.contains(body_str, "Scoreboard"), True)
+  should.equal(string.contains(body_str, "shadowrootmode=\"open\""), True)
+  should.equal(string.contains(body_str, "Toronto Towers"), True)
   should.equal(string.contains(body_str, "path=\"/games\""), True)
   should.equal(
     string.contains(body_str, "route=\"/lustre/ws/public?path=%2Fgames\""),
@@ -68,6 +68,8 @@ pub fn game_detail_returns_correct_shell_via_http_test() -> Nil {
   let assert Ok(#(status, _headers, body)) = result
   let body_str = bit_array.to_string(body) |> result.unwrap(or: "")
   should.equal(status, 200)
+  should.equal(string.contains(body_str, "Game detail"), True)
+  should.equal(string.contains(body_str, "Toronto Towers"), True)
   should.equal(string.contains(body_str, "path=\"/games/1\""), True)
   should.equal(
     string.contains(body_str, "route=\"/lustre/ws/public?path=%2Fgames%2F1\""),
@@ -85,6 +87,8 @@ pub fn standings_page_returns_correct_shell_via_http_test() -> Nil {
   let assert Ok(#(status, _headers, body)) = result
   let body_str = bit_array.to_string(body) |> result.unwrap(or: "")
   should.equal(status, 200)
+  should.equal(string.contains(body_str, "League table"), True)
+  should.equal(string.contains(body_str, "Toronto Towers"), True)
   should.equal(string.contains(body_str, "path=\"/standings\""), True)
   should.equal(
     string.contains(body_str, "route=\"/lustre/ws/public?path=%2Fstandings\""),
@@ -102,6 +106,8 @@ pub fn team_page_returns_correct_shell_via_http_test() -> Nil {
   let assert Ok(#(status, _headers, body)) = result
   let body_str = bit_array.to_string(body) |> result.unwrap(or: "")
   should.equal(status, 200)
+  should.equal(string.contains(body_str, "Toronto Towers"), True)
+  should.equal(string.contains(body_str, "Recent games"), True)
   should.equal(
     string.contains(body_str, "path=\"/teams/toronto-towers\""),
     True,

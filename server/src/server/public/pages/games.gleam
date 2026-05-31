@@ -43,6 +43,13 @@ pub fn init(db: Connection) -> #(Model, Effect(Message)) {
   #(Loading, load_games(db))
 }
 
+pub fn initial_model(db: Connection) -> Model {
+  case load_games_data(db) {
+    Ok(games) -> Loaded(games:)
+    Error(Nil) -> Failed
+  }
+}
+
 pub fn load_games_data(db: Connection) -> Result(List(GameSummary), Nil) {
   case games_sql.list_public_games(db, "") {
     Ok(rows) -> Ok(list.map(rows, row_to_summary))

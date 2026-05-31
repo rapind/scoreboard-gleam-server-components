@@ -63,6 +63,14 @@ pub fn init(db db: Connection, slug slug: String) -> #(Model, Effect(Message)) {
   #(Loading, reload(db:, slug:))
 }
 
+pub fn initial_model(db db: Connection, slug slug: String) -> Model {
+  case load_team_data(db:, slug:) {
+    Ok(#(team, games)) -> Loaded(team:, games:)
+    Error(RowNotFound) -> NotFound
+    Error(DatabaseError) -> Failed
+  }
+}
+
 pub fn reload(db db: Connection, slug slug: String) -> Effect(Message) {
   effect.from(fn(dispatch) {
     case load_team_data(db:, slug:) {

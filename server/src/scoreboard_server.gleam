@@ -17,10 +17,10 @@ import gleam/uri
 import lustre/attribute
 import lustre/element
 import lustre/element/html
-import lustre/server_component
 import mist
 import server/admin/mount as admin_mount
 import server/auth
+import server/component_mount
 import server/context
 import server/public/mount as public_mount
 import server/session
@@ -81,7 +81,7 @@ pub fn handle_request(
 
     http.Get, ["admin", ..] -> handle_admin_path(server_context, req)
 
-    http.Get, _ -> serve_public_document(req)
+    http.Get, _ -> serve_public_document(server_context, req)
 
     _, _ -> not_found()
   }
@@ -190,11 +190,14 @@ fn ws_public(
 }
 
 fn serve_public_document(
+  server_context: context.ServerContext,
   req: request.Request(mist.Connection),
 ) -> Response(mist.ResponseData) {
   let path = "/" <> string.join(request.path_segments(req), "/")
   let route = "/lustre/ws/public?path=" <> uri.percent_encode(path)
   let theme = resolve_theme(req)
+  let can_access_admin =
+    check_admin_session(req, server_context) |> result.is_ok
 
   let html_doc =
     html.html([attribute.attribute("data-theme", theme)], [
@@ -226,15 +229,17 @@ fn serve_public_document(
         html.title([], "Scoreboard"),
       ]),
       html.body([], [
-        server_component.element(
-          [
-            server_component.route(route),
-            attribute.attribute("path", path),
-            attribute.attribute("data-shell", "public"),
-            attribute.attribute("data-theme", theme),
-            server_component.method(server_component.WebSocket),
-          ],
-          [],
+        component_mount.render(
+          route:,
+          path:,
+          shell: "public",
+          theme:,
+          shadow_assets: shadow_assets(),
+          fallback: public_mount.ssr_view(
+            db: server_context.db,
+            path:,
+            can_access_admin:,
+          ),
         ),
         html.script(
           [
@@ -260,8 +265,9 @@ fn serve_public_document(
 }
 
 fn serve_admin_document(
-  req: request.Request(mist.Connection),
-  path: String,
+  server_context server_context: context.ServerContext,
+  req req: request.Request(mist.Connection),
+  path path: String,
 ) -> Response(mist.ResponseData) {
   let route = "/lustre/ws/admin?path=" <> uri.percent_encode(path)
   let theme = resolve_theme(req)
@@ -296,15 +302,13 @@ fn serve_admin_document(
         html.title([], "Scoreboard Admin"),
       ]),
       html.body([], [
-        server_component.element(
-          [
-            server_component.route(route),
-            attribute.attribute("path", path),
-            attribute.attribute("data-shell", "admin"),
-            attribute.attribute("data-theme", theme),
-            server_component.method(server_component.WebSocket),
-          ],
-          [],
+        component_mount.render(
+          route:,
+          path:,
+          shell: "admin",
+          theme:,
+          shadow_assets: shadow_assets(),
+          fallback: admin_mount.ssr_view(db: server_context.db, path:),
         ),
         html.script(
           [
@@ -327,6 +331,16 @@ fn serve_admin_document(
   response.new(200)
   |> response.set_header("content-type", "text/html; charset=utf-8")
   |> response.set_body(mist.Bytes(bytes_tree.from_string(html_doc)))
+}
+
+fn shadow_assets() -> List(element.Element(a)) {
+  [
+    html.link([
+      attribute.rel("stylesheet"),
+      attribute.href("https://unpkg.com/@knadh/oat/oat.min.css"),
+    ]),
+    html.style([], scoreboard_css),
+  ]
 }
 
 const scoreboard_css = "
@@ -839,7 +853,7 @@ fn handle_admin_path(
   let path = "/" <> string.join(request.path_segments(req), "/")
 
   case check_admin_session(req, server_context) {
-    Ok(_) -> serve_admin_document(req, path)
+    Ok(_) -> serve_admin_document(server_context:, req:, path:)
     Error(Nil) -> redirect("/sign_in?return_to=" <> uri.percent_encode(path))
   }
 }

@@ -73,6 +73,17 @@ pub fn init(db: Connection) -> #(Model, Effect(Message)) {
   #(Loading, load_games_and_teams(db))
 }
 
+pub fn initial_model(db: Connection) -> Model {
+  case list_admin_games_data(db:) {
+    Ok(games) ->
+      case list_teams_data(db) {
+        Ok(teams) -> Loaded(LoadedData(games:, teams:, error: None))
+        Error(Nil) -> Failed
+      }
+    Error(Nil) -> Failed
+  }
+}
+
 pub fn update(
   db db: Connection,
   model model: Model,

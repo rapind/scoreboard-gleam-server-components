@@ -78,12 +78,10 @@ fn init(
   can_access_admin can_access_admin: Bool,
 ) -> #(Model, Effect(Message)) {
   let route = public.parse_path(initial_path)
-  let #(model, page_effect) =
-    load_route(db:, route:, raw_path: initial_path, can_access_admin:)
-  // Create the single persistent subject via server_component.select.
-  // All future subscription changes reuse this subject's registry entry.
+  let model =
+    load_route_sync(db:, route:, raw_path: initial_path, can_access_admin:)
   let sub_effect = subscribe_effect(registry:, route:)
-  #(model, effect.batch([page_effect, sub_effect]))
+  #(model, sub_effect)
 }
 
 fn update(
@@ -205,6 +203,16 @@ fn update(
         _ -> #(model, effect.none())
       }
   }
+}
+
+pub fn ssr_view(
+  db db: Connection,
+  path path: String,
+  can_access_admin can_access_admin: Bool,
+) -> Element(Message) {
+  let route = public.parse_path(path)
+  load_route_sync(db:, route:, raw_path: path, can_access_admin:)
+  |> view
 }
 
 fn is_games_route(route: Route) -> Bool {
@@ -483,5 +491,64 @@ fn load_route(
       ),
       effect.none(),
     )
+  }
+}
+
+fn load_route_sync(
+  db db: Connection,
+  route route: Route,
+  raw_path raw_path: String,
+  can_access_admin can_access_admin: Bool,
+) -> Model {
+  case route {
+    Games ->
+      Model(
+        current_page: GamesPage(games_page.initial_model(db)),
+        current_route: route,
+        sub_subject: None,
+        can_access_admin:,
+      )
+
+    GamesId(id) ->
+      Model(
+        current_page: GameDetailPage(game_detail_page.initial_model(db:, id:)),
+        current_route: route,
+        sub_subject: None,
+        can_access_admin:,
+      )
+
+    SignIn -> {
+      let #(page_model, _effect) = sign_in_page.init(db, raw_path)
+      Model(
+        current_page: SignInPage(page_model),
+        current_route: route,
+        sub_subject: None,
+        can_access_admin:,
+      )
+    }
+
+    Standings ->
+      Model(
+        current_page: StandingsPage(standings_page.initial_model(db)),
+        current_route: route,
+        sub_subject: None,
+        can_access_admin:,
+      )
+
+    Team(slug) ->
+      Model(
+        current_page: TeamPage(team_page.initial_model(db:, slug:)),
+        current_route: route,
+        sub_subject: None,
+        can_access_admin:,
+      )
+
+    NotFound ->
+      Model(
+        current_page: NotFoundPage,
+        current_route: route,
+        sub_subject: None,
+        can_access_admin:,
+      )
   }
 }

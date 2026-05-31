@@ -1,0 +1,191 @@
+---
+version: 2.0.0
+title: ssr public team
+file: ./test/ssr_snapshot_test.gleam
+test_name: ssr_public_team_snapshot_test
+---
+<div class="scoreboard-app">
+<header class="topbar">
+<div class="brand">
+<span class="brand-mark">S</span>
+<div>
+<strong>Scoreboard</strong>
+<p class="muted">Public scores</p>
+</div>
+</div>
+<nav class="nav">
+<a href="/games">Games</a>
+<a href="/standings">Standings</a>
+<a href="/sign_in">Sign In</a>
+<label class="theme-switch">
+<svg xmlns="http://www.w3.org/2000/svg" aria-label="Light mode" class="theme-icon" fill="none" height="16" role="img" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" width="16">
+<circle cx="12" cy="12" r="5">
+</circle>
+<line x1="12" x2="12" y1="1" y2="3">
+</line>
+<line x1="12" x2="12" y1="21" y2="23">
+</line>
+<line x1="4.22" x2="5.64" y1="4.22" y2="5.64">
+</line>
+<line x1="18.36" x2="19.78" y1="18.36" y2="19.78">
+</line>
+<line x1="1" x2="3" y1="12" y2="12">
+</line>
+<line x1="21" x2="23" y1="12" y2="12">
+</line>
+<line x1="4.22" x2="5.64" y1="19.78" y2="18.36">
+</line>
+<line x1="18.36" x2="19.78" y1="5.64" y2="4.22">
+</line>
+</svg>
+<input role="switch" type="checkbox">
+<svg xmlns="http://www.w3.org/2000/svg" aria-label="Dark mode" class="theme-icon" fill="none" height="16" role="img" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" width="16">
+<path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z">
+</path>
+</svg>
+</label>
+</nav>
+</header>
+<section class="page-explainer">
+<details>
+<summary>What this page exercises</summary>
+<ul>
+<li>Route: the public mount uses team slug toronto-towers from /teams/:slug.</li>
+<li>Load: the server component loads the team record and recent games from SQLite.</li>
+<li>Live updates: the route subscribes by team slug while loading, then by team code once the team is known.</li>
+<li>Render: game cards patch immediately, and aggregate team stats reload from the database.</li>
+</ul>
+</details>
+</section>
+<!-- lustre:map -->
+<main>
+<section class="panel">
+<div class="section-head">
+<div>
+<h1>Toronto Towers</h1>
+<span>
+</span>
+</div>
+</div>
+<article class="card team-record-card">
+<header class="team-record-title">
+<strong>TOR</strong> · Toronto Towers</header>
+<dl class="team-record-grid">
+<div>
+<dt>W-L</dt>
+<dd>2-0</dd>
+</div>
+<div>
+<dt>PF</dt>
+<dd>15</dd>
+</div>
+<div>
+<dt>PA</dt>
+<dd>9</dd>
+</div>
+</dl>
+</article>
+</section>
+<section class="panel">
+<div class="section-head">
+<div>
+<h1>Recent games</h1>
+<span>
+</span>
+</div>
+</div>
+<div class="game-grid">
+<article class="game-card">
+<div class="team-row">
+<a href="/teams/los-angeles-knights">
+<strong>Los Angeles Knights</strong>
+</a>
+<span class="score">0</span>
+</div>
+<div class="team-row">
+<a href="/teams/toronto-towers">
+<strong>Toronto Towers</strong>
+</a>
+<span class="score">0</span>
+</div>
+<div class="score-line">
+<span class="badge live">Scheduled</span>
+<a href="/games/7">Details</a>
+</div>
+</article>
+<article class="game-card">
+<div class="team-row">
+<a href="/teams/boston-blizzards">
+<strong>Boston Blizzards</strong>
+</a>
+<span class="score">4</span>
+</div>
+<div class="team-row">
+<a href="/teams/toronto-towers">
+<strong>Toronto Towers</strong>
+</a>
+<span class="score">6</span>
+</div>
+<div class="score-line">
+<span class="badge final">Final</span>
+<a href="/games/6">Details</a>
+</div>
+</article>
+<article class="game-card">
+<div class="team-row">
+<a href="/teams/new-york-comets">
+<strong>New York Comets</strong>
+</a>
+<span class="score">0</span>
+</div>
+<div class="team-row">
+<a href="/teams/toronto-towers">
+<strong>Toronto Towers</strong>
+</a>
+<span class="score">0</span>
+</div>
+<div class="score-line">
+<span class="badge live">Scheduled</span>
+<a href="/games/5">Details</a>
+</div>
+</article>
+<article class="game-card">
+<div class="team-row">
+<a href="/teams/vancouver-voyagers">
+<strong>Vancouver Voyagers</strong>
+</a>
+<span class="score">3</span>
+</div>
+<div class="team-row">
+<a href="/teams/toronto-towers">
+<strong>Toronto Towers</strong>
+</a>
+<span class="score">5</span>
+</div>
+<div class="score-line">
+<span class="badge final">Final</span>
+<a href="/games/4">Details</a>
+</div>
+</article>
+<article class="game-card">
+<div class="team-row">
+<a href="/teams/montréal-meteors">
+<strong>Montreal Meteors</strong>
+</a>
+<span class="score">2</span>
+</div>
+<div class="team-row">
+<a href="/teams/toronto-towers">
+<strong>Toronto Towers</strong>
+</a>
+<span class="score">4</span>
+</div>
+<div class="score-line">
+<span class="badge live">3rd</span>
+<a href="/games/1">Details</a>
+</div>
+</article>
+</div>
+</section>
+</main>
+</div>

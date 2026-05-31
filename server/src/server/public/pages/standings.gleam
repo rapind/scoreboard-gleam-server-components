@@ -39,6 +39,13 @@ pub fn init(db: Connection) -> #(Model, Effect(Message)) {
   #(Loading, load_standings(db))
 }
 
+pub fn initial_model(db: Connection) -> Model {
+  case load_standings_data(db) {
+    Ok(rows) -> Loaded(rows:)
+    Error(Nil) -> Failed
+  }
+}
+
 pub fn load_standings_data(db: Connection) -> Result(List(StandingRow), Nil) {
   case standings_sql.list_standings(db) {
     Ok(rows) -> Ok(list.map(rows, row_to_standing))

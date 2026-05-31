@@ -19,6 +19,7 @@ simplifile = ">= 2.0.0 and < 3.0.0"
 gleeunit = ">= 1.0.0 and < 2.0.0"
 glinter = ">= 2.19.0 and < 3.0.0"
 marmot = ">= 1.6.0 and < 2.0.0"
+birdie = ">= 2.0.0 and < 3.0.0"
 
 [tools.glinter]
 stats = true

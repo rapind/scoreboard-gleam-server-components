@@ -291,6 +291,29 @@ pub fn authorized_admin_document_test() -> Nil {
   should.equal(status, 200)
   let body_str = bit_array.to_string(body) |> result.unwrap(or: "")
   should.equal(string.contains(body_str, "Scoreboard Admin"), True)
+  should.equal(string.contains(body_str, "shadowrootmode=\"open\""), True)
+  should.equal(string.contains(body_str, "Score desk"), True)
+}
+
+pub fn authorized_admin_not_found_document_test() -> Nil {
+  let assert Ok(db) = test_db.setup()
+  let server = production_server(db, 20_016 + 20)
+  let cookie_value = sign_in(20_016 + 20)
+
+  let result =
+    http_get_with_cookie(
+      "localhost",
+      20_016 + 20,
+      "/admin/does-not-exist",
+      cookie_value,
+    )
+  process.send_exit(to: server.pid)
+
+  let assert Ok(#(status, _headers, body)) = result
+  should.equal(status, 200)
+  let body_str = bit_array.to_string(body) |> result.unwrap(or: "")
+  should.equal(string.contains(body_str, "Scoreboard Admin"), True)
+  should.equal(string.contains(body_str, "Not found"), True)
 }
 
 pub fn unauthorized_admin_document_test() -> Nil {

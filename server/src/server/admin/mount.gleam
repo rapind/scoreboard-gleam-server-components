@@ -18,6 +18,7 @@ pub type Model {
 
 pub type Page {
   AdminGamesPage(model: games_page.Model)
+  AdminNotFoundPage
 }
 
 pub type Message {
@@ -31,7 +32,7 @@ pub fn app(
   registry registry: Registry,
 ) -> lustre.App(String, Model, Message) {
   lustre.component(
-    init: fn(p) { init(db, registry, p) },
+    init: fn(p) { init(db:, registry:, initial_path: p) },
     update: fn(model, msg) { update(db:, registry:, model:, msg:) },
     view: view,
     options: [
@@ -43,19 +44,14 @@ pub fn app(
 }
 
 fn init(
-  db: sqlight.Connection,
-  registry: Registry,
-  _initial_path: String,
+  db db: sqlight.Connection,
+  registry registry: Registry,
+  initial_path initial_path: String,
 ) -> #(Model, Effect(Message)) {
-  let #(page_model, page_effect) = games_page.init(db)
-  let sub_effect = subscribe_effect(registry)
-  #(
-    Model(current_page: AdminGamesPage(page_model)),
-    effect.batch([
-      effect.map(page_effect, AdminGamesMsg),
-      sub_effect,
-    ]),
-  )
+  let route = admin.parse_path(initial_path)
+  let model = load_route(db:, route:)
+  let sub_effect = subscribe_effect(registry:, route:)
+  #(model, sub_effect)
 }
 
 fn update(
@@ -65,24 +61,46 @@ fn update(
   msg msg: Message,
 ) -> #(Model, Effect(Message)) {
   case msg {
-    PathChanged(_path) -> #(model, effect.none())
+    PathChanged(path) -> #(
+      load_route(db:, route: admin.parse_path(path)),
+      effect.none(),
+    )
 
     BroadcastReceived(broadcast) -> {
-      let AdminGamesPage(page_model) = model.current_page
-      let #(new_model, _) = games_page.handle_broadcast(page_model, broadcast)
-      #(Model(current_page: AdminGamesPage(new_model)), effect.none())
+      case model.current_page {
+        AdminGamesPage(page_model) -> {
+          let #(new_model, _) =
+            games_page.handle_broadcast(page_model, broadcast)
+          #(Model(current_page: AdminGamesPage(new_model)), effect.none())
+        }
+        AdminNotFoundPage -> #(model, effect.none())
+      }
     }
 
     AdminGamesMsg(inner) -> {
-      let AdminGamesPage(page_model) = model.current_page
-      let #(new_model, page_effect) = games_page.update(db, page_model, inner)
-      publish_if_mutation(registry:, msg: inner, old_model: page_model)
-      #(
-        Model(current_page: AdminGamesPage(new_model)),
-        effect.map(page_effect, AdminGamesMsg),
-      )
+      case model.current_page {
+        AdminGamesPage(page_model) -> {
+          let #(new_model, page_effect) =
+            games_page.update(db, page_model, inner)
+          publish_if_mutation(registry:, msg: inner, old_model: page_model)
+          #(
+            Model(current_page: AdminGamesPage(new_model)),
+            effect.map(page_effect, AdminGamesMsg),
+          )
+        }
+        AdminNotFoundPage -> #(model, effect.none())
+      }
     }
   }
+}
+
+pub fn ssr_view(
+  db db: sqlight.Connection,
+  path path: String,
+) -> element.Element(Message) {
+  admin.parse_path(path)
+  |> load_route(db:, route: _)
+  |> view
 }
 
 fn explainer(route: Route) -> element.Element(Message) {
@@ -105,7 +123,6 @@ fn explainer(route: Route) -> element.Element(Message) {
 }
 
 fn view(model: Model) -> element.Element(Message) {
-  let AdminGamesPage(page_model) = model.current_page
   html.div([attribute.class("scoreboard-app admin-shell")], [
     html.header([attribute.class("topbar")], [
       html.div([attribute.class("brand")], [
@@ -123,8 +140,19 @@ fn view(model: Model) -> element.Element(Message) {
         ui.theme_switch(),
       ]),
     ]),
-    explainer(AdminGames),
-    element.map(games_page.view(page_model), AdminGamesMsg),
+    case model.current_page {
+      AdminGamesPage(page_model) -> {
+        html.div([], [
+          explainer(AdminGames),
+          element.map(games_page.view(page_model), AdminGamesMsg),
+        ])
+      }
+      AdminNotFoundPage ->
+        html.div([], [
+          explainer(NotFound),
+          ui.not_found_view(),
+        ])
+    },
   ])
 }
 
@@ -132,14 +160,31 @@ fn view(model: Model) -> element.Element(Message) {
 // Broadcast
 //
 
-fn subscribe_effect(registry: Registry) -> Effect(Message) {
-  server_component.select(fn(_dispatch, subject) {
-    broadcast.subscribe(registry:, subject:, subscriptions: [broadcast.AllGames])
-    process.new_selector()
-    |> process.select(for: subject)
-    |> process.map_selector(fn(b) { BroadcastReceived(b) })
-    |> fn(sel) { sel }
-  })
+fn subscribe_effect(
+  registry registry: Registry,
+  route route: Route,
+) -> Effect(Message) {
+  case route {
+    AdminGames ->
+      server_component.select(fn(_dispatch, subject) {
+        broadcast.subscribe(registry:, subject:, subscriptions: [
+          broadcast.AllGames,
+        ])
+        process.new_selector()
+        |> process.select(for: subject)
+        |> process.map_selector(fn(b) { BroadcastReceived(b) })
+        |> fn(sel) { sel }
+      })
+    NotFound -> effect.none()
+  }
+}
+
+fn load_route(db db: sqlight.Connection, route route: Route) -> Model {
+  case route {
+    AdminGames ->
+      Model(current_page: AdminGamesPage(games_page.initial_model(db)))
+    NotFound -> Model(current_page: AdminNotFoundPage)
+  }
 }
 
 fn publish_if_mutation(

@@ -78,6 +78,20 @@ async function waitForServerComponentText(page, pattern, timeout = 10000) {
   }
 }
 
+function serverComponent(page) {
+  return page.locator("lustre-server-component");
+}
+
+function visibleInServerComponent(page, selector, options = {}) {
+  return serverComponent(page).locator(selector, options).filter({
+    visible: true,
+  });
+}
+
+function signInCodeInput(page) {
+  return visibleInServerComponent(page, 'input[name="code"]');
+}
+
 async function getFreePort() {
   return new Promise((resolve, reject) => {
     const server = net.createServer();
@@ -203,14 +217,8 @@ async function testPublicPageLoads(browserInstance) {
   await page.goto(`${baseUrl}/games`, { waitUntil: "domcontentloaded" });
   // The server component content arrives after the browser runtime opens a
   // WebSocket and receives Lustre patches.
-  await page.getByText("Toronto Towers").first().waitFor({
-    state: "visible",
-    timeout: 15000,
-  });
-  await page.getByText("Montreal Meteors").first().waitFor({
-    state: "visible",
-    timeout: 15000,
-  });
+  await waitForServerComponentText(page, /Toronto Towers/, 15000);
+  await waitForServerComponentText(page, /Montreal Meteors/, 15000);
   log("  game content visible after WebSocket connection");
 
   await page.close();
@@ -224,14 +232,8 @@ async function testSameMountNavigation(browserInstance) {
   await page.goto(`${baseUrl}/games`, { waitUntil: "domcontentloaded" });
 
   // Wait for initial content to load
-  await page.getByText("Toronto Towers").first().waitFor({
-    state: "visible",
-    timeout: 10000,
-  });
-  await page.getByText("Montreal Meteors").first().waitFor({
-    state: "visible",
-    timeout: 10000,
-  });
+  await waitForServerComponentText(page, /Toronto Towers/);
+  await waitForServerComponentText(page, /Montreal Meteors/);
   await page.evaluate(() => {
     window.__browserSmokeMarker = "same-document";
   });
@@ -247,7 +249,7 @@ async function testSameMountNavigation(browserInstance) {
   });
 
   // Wait for the standings page content to appear.
-  await page.locator("h1:has-text('League table')").waitFor({
+  await visibleInServerComponent(page, "h1", { hasText: "League table" }).waitFor({
     state: "visible",
     timeout: 10000,
   });
@@ -270,25 +272,28 @@ async function testAdminSignIn(browserInstance) {
   await page.goto(`${baseUrl}/admin`, { waitUntil: "domcontentloaded" });
 
   // Wait for the sign-in form rendered by the public mount WebSocket.
-  await page.locator('input[name="code"]').waitFor({ state: "visible", timeout: 15000 });
+  await signInCodeInput(page).waitFor({
+    state: "visible",
+    timeout: 15000,
+  });
   log("  sign-in form visible");
 
   // Fill in the admin sign-in code.
-  await page.fill('input[name="code"]', "A1Z9Q");
+  await signInCodeInput(page).fill("A1Z9Q");
 
   // Submit the form.
   await page.getByRole("button", { name: "Sign In" }).click();
 
   // After code verification the server sets a session cookie and redirects
   // to /admin.  Wait for the admin mount content.
-  await page.locator("h1:has-text('Score desk')").waitFor({
+  await visibleInServerComponent(page, "h1", { hasText: "Score desk" }).waitFor({
     state: "visible",
     timeout: 15000,
   });
   log("  admin page loaded after sign-in");
 
   // Verify the admin WebSocket delivered the games list.
-  await page.locator("button:has-text('+')").first().waitFor({
+  await visibleInServerComponent(page, "button", { hasText: "+" }).first().waitFor({
     state: "visible",
     timeout: 10000,
   });
@@ -304,14 +309,8 @@ async function testAdminMutationUpdatesPublicPage(browserInstance) {
   // Open the games list on tab A and wait for content.
   const publicPage = await browserInstance.newPage();
   await publicPage.goto(`${baseUrl}/games`, { waitUntil: "domcontentloaded" });
-  await publicPage.getByText("Toronto Towers").first().waitFor({
-    state: "visible",
-    timeout: 10000,
-  });
-  await publicPage.getByText("Montreal Meteors").first().waitFor({
-    state: "visible",
-    timeout: 10000,
-  });
+  await waitForServerComponentText(publicPage, /Toronto Towers/);
+  await waitForServerComponentText(publicPage, /Montreal Meteors/);
 
   await waitForServerComponentText(
     publicPage,
@@ -325,24 +324,24 @@ async function testAdminMutationUpdatesPublicPage(browserInstance) {
   await adminPage.goto(`${baseUrl}/admin`, { waitUntil: "domcontentloaded" });
 
   // The sign-in form is delivered over the public WebSocket.
-  await adminPage.locator('input[name="code"]').waitFor({
+  await signInCodeInput(adminPage).waitFor({
     state: "visible",
     timeout: 15000,
   });
-  await adminPage.fill('input[name="code"]', "A1Z9Q");
+  await signInCodeInput(adminPage).fill("A1Z9Q");
   await adminPage.getByRole("button", { name: "Sign In" }).click();
-  await adminPage.locator("h1:has-text('Score desk')").waitFor({
+  await visibleInServerComponent(adminPage, "h1", { hasText: "Score desk" }).waitFor({
     state: "visible",
     timeout: 15000,
   });
-  await adminPage.locator("button:has-text('+')").first().waitFor({
+  await visibleInServerComponent(adminPage, "button", { hasText: "+" }).first().waitFor({
     state: "visible",
     timeout: 10000,
   });
   log("  admin signed in and game list loaded");
 
   // Click the TOR home "+" button for game 1.
-  const torMtlCard = adminPage.locator("article.game-card", {
+  const torMtlCard = visibleInServerComponent(adminPage, "article.game-card", {
     hasText: "TOR",
   }).filter({ hasText: "MTL" }).last();
   await torMtlCard.locator(".admin-score-row", { hasText: "TOR" })
@@ -376,7 +375,7 @@ async function testAdminMutationUpdatesTeamPage(browserInstance) {
 
   const teamPage = await browserInstance.newPage();
   await teamPage.goto(`${baseUrl}/teams/toronto-towers`, { waitUntil: "domcontentloaded" });
-  await teamPage.locator("h1:has-text('Toronto Towers')").waitFor({
+  await visibleInServerComponent(teamPage, "h1", { hasText: "Toronto Towers" }).waitFor({
     state: "visible",
     timeout: 15000,
   });
@@ -390,18 +389,18 @@ async function testAdminMutationUpdatesTeamPage(browserInstance) {
   const isolatedCtx = await browserInstance.browser().newContext();
   const adminPage = await isolatedCtx.newPage();
   await adminPage.goto(`${baseUrl}/admin`, { waitUntil: "domcontentloaded" });
-  await adminPage.locator('input[name="code"]').waitFor({
+  await signInCodeInput(adminPage).waitFor({
     state: "visible",
     timeout: 15000,
   });
-  await adminPage.fill('input[name="code"]', "A1Z9Q");
+  await signInCodeInput(adminPage).fill("A1Z9Q");
   await adminPage.getByRole("button", { name: "Sign In" }).click();
-  await adminPage.locator("h1:has-text('Score desk')").waitFor({
+  await visibleInServerComponent(adminPage, "h1", { hasText: "Score desk" }).waitFor({
     state: "visible",
     timeout: 15000,
   });
 
-  const torMtlCard = adminPage.locator("article.game-card", {
+  const torMtlCard = visibleInServerComponent(adminPage, "article.game-card", {
     hasText: "TOR",
   }).filter({ hasText: "MTL" }).last();
   await torMtlCard.locator(".admin-score-row", { hasText: "TOR" })
@@ -433,10 +432,13 @@ async function testDarkModeDeviceCookie(browserInstance) {
   const page = await browserInstance.newPage();
 
   await page.goto(`${baseUrl}/games`, { waitUntil: "domcontentloaded" });
-  await page.locator("lustre-server-component").locator(".theme-switch").waitFor({ state: "visible", timeout: 10000 });
+  await visibleInServerComponent(page, ".theme-switch").waitFor({
+    state: "visible",
+    timeout: 10000,
+  });
 
   const before = await page.evaluate(() => document.documentElement.dataset.theme);
-  await page.locator("lustre-server-component").locator(".theme-switch").click();
+  await visibleInServerComponent(page, ".theme-switch").click();
 
   const after = await page.evaluate(() => document.documentElement.dataset.theme);
   if (after === before) {
@@ -485,10 +487,7 @@ async function testCssComputedStyles(browserInstance) {
   const page = await ctx.newPage();
 
   await page.goto(`${baseUrl}/games`, { waitUntil: "domcontentloaded" });
-  await page.getByText("Toronto Towers").first().waitFor({
-    state: "visible",
-    timeout: 15000,
-  });
+  await waitForServerComponentText(page, /Toronto Towers/, 15000);
 
   // 1. Switch computed styles: Oat default is 48x24, padding 0, border-radius full.
   const switchStyle = await page.evaluate(() => {
@@ -535,7 +534,7 @@ async function testCssComputedStyles(browserInstance) {
 
   // 2. Dark-mode badge backgrounds.
   // Toggle dark mode from the initial light state.
-  await page.locator("lustre-server-component").locator(".theme-switch").click();
+  await visibleInServerComponent(page, ".theme-switch").click();
   await page.waitForFunction(
     () => document.documentElement.dataset.theme === "dark",
   );
@@ -574,17 +573,17 @@ async function testCssComputedStyles(browserInstance) {
   const adminCtx = await browserInstance.browser().newContext();
   const adminPage = await adminCtx.newPage();
   await adminPage.goto(`${baseUrl}/admin`, { waitUntil: "domcontentloaded" });
-  await adminPage.locator('input[name="code"]').waitFor({
+  await signInCodeInput(adminPage).waitFor({
     state: "visible",
     timeout: 15000,
   });
-  await adminPage.fill('input[name="code"]', "A1Z9Q");
+  await signInCodeInput(adminPage).fill("A1Z9Q");
   await adminPage.getByRole("button", { name: "Sign In" }).click();
-  await adminPage.locator("h1:has-text('Score desk')").waitFor({
+  await visibleInServerComponent(adminPage, "h1", { hasText: "Score desk" }).waitFor({
     state: "visible",
     timeout: 15000,
   });
-  await adminPage.locator("button:has-text('+')").first().waitFor({
+  await visibleInServerComponent(adminPage, "button", { hasText: "+" }).first().waitFor({
     state: "visible",
     timeout: 10000,
   });
@@ -593,6 +592,7 @@ async function testCssComputedStyles(browserInstance) {
   await adminPage
     .locator("lustre-server-component")
     .locator(".theme-switch")
+    .filter({ visible: true })
     .click();
   await adminPage.waitForFunction(
     () => document.documentElement.dataset.theme === "dark",
