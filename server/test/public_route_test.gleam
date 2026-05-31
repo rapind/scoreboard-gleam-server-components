@@ -1,11 +1,5 @@
 import generated/proute/public/routes as public
 import gleeunit/should
-import server/public/pages/home_ as home_page
-
-pub fn marker_page_modules_are_route_sources_test() -> Nil {
-  let _home_source = home_page.RouteSource
-  Nil
-}
 
 pub fn root_parses_as_home_test() -> Nil {
   should.equal(public.parse_path("/"), public.Home)

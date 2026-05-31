@@ -13,6 +13,7 @@ import server/broadcast.{
 }
 import server/public/pages/games as games_page
 import server/public/pages/games/id_ as game_detail_page
+import server/public/pages/home_ as home_page
 import server/public/pages/standings as standings_page
 import server/public/pages/teams/slug_ as team_page
 import sqlight.{type Connection}
@@ -41,10 +42,11 @@ pub fn route_subscriptions(route: routes.Route) -> List(BroadcastSubscription) {
 /// canonical team or game identity after database loading.
 pub fn subscriptions(page: pages.Page) -> List(BroadcastSubscription) {
   case page {
+    pages.HomePage(model) -> home_page.subscriptions(model)
     pages.GamesPage(model) -> games_page.subscriptions(model)
-    pages.GameDetailPage(model) -> game_detail_page.subscriptions(model)
+    pages.GamesIdPage(model) -> game_detail_page.subscriptions(model)
     pages.StandingsPage(model) -> standings_page.subscriptions(model)
-    pages.TeamPage(model) -> team_page.subscriptions(model)
+    pages.TeamsSlugPage(model) -> team_page.subscriptions(model)
     _ -> []
   }
 }
@@ -59,35 +61,41 @@ pub fn handle_broadcast(
   broadcast broadcast: Broadcast,
 ) -> #(pages.Page, Effect(pages.Message)) {
   case page {
+    pages.HomePage(page_model) -> {
+      let #(new_model, _effect) =
+        home_page.handle_broadcast(page_model, broadcast)
+      #(pages.HomePage(new_model), effect.none())
+    }
+
     pages.GamesPage(page_model) -> {
       let #(new_model, _effect) =
         games_page.handle_broadcast(page_model, broadcast)
       #(pages.GamesPage(new_model), effect.none())
     }
 
-    pages.GameDetailPage(page_model) -> {
+    pages.GamesIdPage(page_model) -> {
       let #(new_model, _effect) =
         game_detail_page.handle_broadcast(page_model, broadcast)
-      #(pages.GameDetailPage(new_model), effect.none())
+      #(pages.GamesIdPage(new_model), effect.none())
     }
 
     pages.StandingsPage(_page_model) -> {
       let reload_effect =
         standings_page.reload(db)
-        |> effect.map(pages.StandingsPageMsg)
+        |> effect.map(pages.StandingsMsg)
       #(pages.StandingsPage(standings_page.Loading), reload_effect)
     }
 
-    pages.TeamPage(page_model) -> {
+    pages.TeamsSlugPage(page_model) -> {
       let #(new_model, _effect) =
         team_page.handle_broadcast(page_model, broadcast)
       let reload_effect = case page_model {
         team_page.Loaded(team:, ..) ->
           team_page.reload(page_context: db, slug: team.slug)
-          |> effect.map(pages.TeamPageMsg)
+          |> effect.map(pages.TeamsSlugMsg)
         _ -> effect.none()
       }
-      #(pages.TeamPage(new_model), reload_effect)
+      #(pages.TeamsSlugPage(new_model), reload_effect)
     }
 
     _ -> #(page, effect.none())

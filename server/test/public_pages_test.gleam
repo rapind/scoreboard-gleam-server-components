@@ -135,9 +135,7 @@ pub fn path_change_loads_new_page_test() -> Nil {
   let assert Ok(standings_data) = standings_page.load_standings_data(db)
   let standings_msg =
     mount.PageMsg(
-      public_pages.StandingsPageMsg(standings_page.LoadedStandings(
-        standings_data,
-      )),
+      public_pages.StandingsMsg(standings_page.LoadedStandings(standings_data)),
     )
   let #(final_model, _) = app.update(path_model, standings_msg)
 

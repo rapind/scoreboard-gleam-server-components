@@ -1,11 +1,5 @@
 import generated/proute/admin/routes as admin
 import gleeunit/should
-import server/admin/pages/home_ as home_page
-
-pub fn marker_page_modules_are_route_sources_test() -> Nil {
-  let _home_source = home_page.RouteSource
-  Nil
-}
 
 pub fn admin_root_parses_as_admin_home_test() -> Nil {
   should.equal(admin.parse_path("/admin"), admin.AdminHome)

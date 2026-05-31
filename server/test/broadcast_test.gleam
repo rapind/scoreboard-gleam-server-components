@@ -284,7 +284,7 @@ pub fn standings_reload_on_finalized_broadcast_test() -> Nil {
     app.update(
       model,
       mount.PageMsg(
-        public_pages.StandingsPageMsg(standings_page.LoadedStandings(data)),
+        public_pages.StandingsMsg(standings_page.LoadedStandings(data)),
       ),
     )
 
@@ -317,7 +317,7 @@ pub fn standings_reloads_on_non_final_update_test() -> Nil {
     app.update(
       model,
       mount.PageMsg(
-        public_pages.StandingsPageMsg(standings_page.LoadedStandings(data)),
+        public_pages.StandingsMsg(standings_page.LoadedStandings(data)),
       ),
     )
 
@@ -349,7 +349,7 @@ pub fn team_page_broadcast_triggers_reload_through_mount_test() -> Nil {
     app.update(
       model,
       mount.PageMsg(
-        public_pages.TeamPageMsg(team_page.LoadedTeam(team:, games:)),
+        public_pages.TeamsSlugMsg(team_page.LoadedTeam(team:, games:)),
       ),
     )
 
@@ -374,8 +374,8 @@ pub fn team_page_broadcast_triggers_reload_through_mount_test() -> Nil {
   // Team page stays Loaded (game-card patch applied immediately)
   // A reload effect is also scheduled for aggregate stats
   case reloaded.current_page {
-    public_pages.TeamPage(team_page.Loaded(..)) -> Nil
-    _ -> panic as "expected TeamPage Loaded after broadcast"
+    public_pages.TeamsSlugPage(team_page.Loaded(..)) -> Nil
+    _ -> panic as "expected TeamsSlugPage Loaded after broadcast"
   }
 }
 
@@ -390,7 +390,7 @@ pub fn store_subject_subscribes_current_loaded_team_page_test() -> Nil {
     app.update(
       model,
       mount.PageMsg(
-        public_pages.TeamPageMsg(team_page.LoadedTeam(team:, games:)),
+        public_pages.TeamsSlugMsg(team_page.LoadedTeam(team:, games:)),
       ),
     )
   let subject = process.new_subject()

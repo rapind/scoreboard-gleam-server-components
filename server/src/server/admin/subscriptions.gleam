@@ -8,6 +8,7 @@ import generated/proute/admin/pages
 import generated/proute/admin/routes
 import lustre/effect.{type Effect}
 import server/admin/pages/games as games_page
+import server/admin/pages/home_ as home_page
 import server/broadcast.{type Broadcast, type BroadcastSubscription, AllGames}
 
 /// Choose broadcast subscriptions from the current admin route.
@@ -24,6 +25,12 @@ pub fn handle_broadcast(
   broadcast broadcast: Broadcast,
 ) -> #(pages.Page, Effect(pages.Message)) {
   case page {
+    pages.AdminHomePage(page_model) -> {
+      let #(new_model, _effect) =
+        home_page.handle_broadcast(page_model, broadcast)
+      #(pages.AdminHomePage(new_model), effect.none())
+    }
+
     pages.AdminGamesPage(page_model) -> {
       let #(new_model, _effect) =
         games_page.handle_broadcast(page_model, broadcast)
