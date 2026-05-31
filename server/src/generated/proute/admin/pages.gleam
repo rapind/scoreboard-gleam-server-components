@@ -1,7 +1,7 @@
 //// Generated Lustre page glue. Do not edit.
 ////
 //// mount: admin
-//// pages: src/admin/pages
+//// pages: src/server/admin/pages
 //// route_root: /admin
 ////
 //// This module is the generated bridge between admin route values and admin

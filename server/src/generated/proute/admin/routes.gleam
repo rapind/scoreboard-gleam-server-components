@@ -1,14 +1,14 @@
 //// Generated. Do not edit.
 ////
 //// mount: admin
-//// pages: src/admin/pages
+//// pages: src/server/admin/pages
 //// route_root: /admin
 
 import gleam/bool
 import gleam/string
 import gleam/uri
 
-/// Admin routes generated from `src/admin/pages`.
+/// Admin routes generated from `src/server/admin/pages`.
 ///
 /// These constructors are the stable vocabulary the admin mount uses instead of
 /// passing raw path strings around. If a page file disappears, callers using its

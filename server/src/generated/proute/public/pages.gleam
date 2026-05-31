@@ -1,7 +1,7 @@
 //// Generated Lustre page glue. Do not edit.
 ////
 //// mount: public
-//// pages: src/public/pages
+//// pages: src/server/public/pages
 //// route_root: /
 ////
 //// This module is the generated bridge between route values and page modules.

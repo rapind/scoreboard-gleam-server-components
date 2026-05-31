@@ -1,14 +1,14 @@
 //// Generated. Do not edit.
 ////
 //// mount: public
-//// pages: src/public/pages
+//// pages: src/server/public/pages
 //// route_root: /
 
 import gleam/bool
 import gleam/string
 import gleam/uri
 
-/// Public routes generated from `src/public/pages`.
+/// Public routes generated from `src/server/public/pages`.
 ///
 /// These constructors are the stable vocabulary the rest of the app uses
 /// instead of passing raw strings around. If a page file disappears, callers

@@ -1,0 +1,9 @@
+[proute]
+pages_root = "src/server"
+
+[[proute.mounts]]
+name = "public"
+route_root = "/"
+
+[[proute.mounts]]
+name = "admin"
