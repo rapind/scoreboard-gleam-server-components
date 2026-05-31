@@ -139,7 +139,7 @@ pub fn admin_mount_render_includes_score_desk_test() -> Nil {
   let registry = broadcast.spawn_registry()
   let app = admin_mount.app(db, registry)
 
-  let #(model, _effect) = app.init("/admin")
+  let #(model, _effect) = app.init("/admin/games")
   let assert Ok(games) = admin_page.list_admin_games_data(db:)
   let assert Ok(teams) = admin_page.list_teams_data(db)
   let #(loaded, _) =

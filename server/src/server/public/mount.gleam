@@ -1,5 +1,5 @@
 import generated/routes/public.{
-  type Route, Games, GamesId, NotFound, SignIn, Standings, Team,
+  type Route, Games, GamesId, Home, NotFound, SignIn, Standings, TeamsSlug,
 }
 import gleam/erlang/process
 import gleam/int
@@ -16,6 +16,7 @@ import server/broadcast.{
 }
 import server/public/pages/games as games_page
 import server/public/pages/games/id_ as game_detail_page
+import server/public/pages/home_ as home_page
 import server/public/pages/sign_in as sign_in_page
 import server/public/pages/standings as standings_page
 import server/public/pages/teams/slug_ as team_page
@@ -217,13 +218,22 @@ pub fn ssr_view(
 
 fn is_games_route(route: Route) -> Bool {
   case route {
-    Games | GamesId(_) -> True
+    Home | Games | GamesId(_) -> True
     _ -> False
   }
 }
 
 fn explainer(route: Route) -> Element(Message) {
   case route {
+    Home ->
+      ui.page_explainer("What this page exercises", [
+        "Route: the public homepage is declared by home_.gleam at "
+          <> home_page.path
+          <> " and renders the games entry point.",
+        "Load: the first render loads the game list from SQLite through the server-side model.",
+        "Live updates: the page subscribes to every game broadcast and patches cards when scores change.",
+        "Navigation: team and detail links stay inside the same WebSocket-backed public mount.",
+      ])
     Games ->
       ui.page_explainer("What this page exercises", [
         "Route: the public server component mounts at /games and keeps its path in sync with browser navigation.",
@@ -245,7 +255,7 @@ fn explainer(route: Route) -> Element(Message) {
         "Live updates: any game broadcast causes the standings model to reload from the database.",
         "Aggregates: wins, losses, points for, and points against stay consistent with finalized game state.",
       ])
-    Team(slug) ->
+    TeamsSlug(slug) ->
       ui.page_explainer("What this page exercises", [
         "Route: the public mount uses team slug "
           <> slug
@@ -258,7 +268,7 @@ fn explainer(route: Route) -> Element(Message) {
       ui.page_explainer("What this page exercises", [
         "Route: /sign_in is a public server-component page wrapped in the same public shell.",
         "Form: sign-in submits through a normal HTTP POST instead of a WebSocket message.",
-        "Session: the server validates the demo code, sets the encrypted session cookie, then redirects to /admin.",
+        "Session: the server validates the demo code, sets the encrypted session cookie, then redirects to /admin/games.",
         "Theme: the device theme cookie keeps the sign-in form in sync with the rest of the app.",
       ])
     NotFound ->
@@ -281,8 +291,16 @@ fn view(model: Model) -> Element(Message) {
         ]),
       ]),
       html.nav([attribute.class("nav")], [
-        ui.nav_link("/games", "Games", is_games_route(model.current_route)),
-        ui.nav_link("/standings", "Standings", model.current_route == Standings),
+        ui.nav_link(
+          public.games_path(),
+          "Games",
+          is_games_route(model.current_route),
+        ),
+        ui.nav_link(
+          public.standings_path(),
+          "Standings",
+          model.current_route == Standings,
+        ),
         case model.can_access_admin {
           True -> ui.nav_link("/admin/games", "Admin", False)
           False -> html.text("")
@@ -290,7 +308,11 @@ fn view(model: Model) -> Element(Message) {
         case model.can_access_admin {
           True -> html.a([attribute.href("/sign_out")], [html.text("Sign Out")])
           False ->
-            ui.nav_link("/sign_in", "Sign In", model.current_route == SignIn)
+            ui.nav_link(
+              public.sign_in_path(),
+              "Sign In",
+              model.current_route == SignIn,
+            )
         },
         ui.theme_switch(),
       ]),
@@ -377,13 +399,13 @@ fn handle_broadcast_for_page(
 
 fn route_subscriptions(route: Route) -> List(BroadcastSubscription) {
   case route {
-    Games | Standings -> [broadcast.AllGames]
+    Home | Games | Standings -> [broadcast.AllGames]
     GamesId(id) ->
       case int.parse(id) {
         Ok(game_id) -> [broadcast.ExactGame(id: game_id)]
         Error(Nil) -> []
       }
-    Team(slug) -> [broadcast.TeamSlug(slug: slug)]
+    TeamsSlug(slug) -> [broadcast.TeamSlug(slug: slug)]
     SignIn | NotFound -> []
   }
 }
@@ -417,7 +439,7 @@ fn load_route(
   can_access_admin can_access_admin: Bool,
 ) -> #(Model, Effect(Message)) {
   case route {
-    Games -> {
+    Home | Games -> {
       let #(page_model, effect) = games_page.init(db)
       #(
         Model(
@@ -469,7 +491,7 @@ fn load_route(
       )
     }
 
-    Team(slug) -> {
+    TeamsSlug(slug) -> {
       let #(page_model, effect) = team_page.init(db:, slug:)
       #(
         Model(
@@ -501,7 +523,7 @@ fn load_route_sync(
   can_access_admin can_access_admin: Bool,
 ) -> Model {
   case route {
-    Games ->
+    Home | Games ->
       Model(
         current_page: GamesPage(games_page.initial_model(db)),
         current_route: route,
@@ -535,7 +557,7 @@ fn load_route_sync(
         can_access_admin:,
       )
 
-    Team(slug) ->
+    TeamsSlug(slug) ->
       Model(
         current_page: TeamPage(team_page.initial_model(db:, slug:)),
         current_route: route,

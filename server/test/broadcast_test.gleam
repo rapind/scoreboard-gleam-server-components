@@ -235,7 +235,7 @@ pub fn admin_mount_publishes_after_score_updated_test() -> Nil {
   broadcast.subscribe(registry:, subject:, subscriptions: [broadcast.AllGames])
   let app = admin_mount.app(db, registry)
 
-  let #(model, _effect) = app.init("/admin")
+  let #(model, _effect) = app.init("/admin/games")
   let assert Ok(teams) = admin_page.list_teams_data(db)
   let assert Ok(games) = admin_page.list_admin_games_data(db:)
   let #(loaded, _) =

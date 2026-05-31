@@ -93,9 +93,9 @@ fn extract_return_to(raw_path: String) -> String {
               _ -> Error(Nil)
             }
           })
-          |> result.unwrap(or: "/admin")
-        Error(Nil) -> "/admin"
+          |> result.unwrap(or: "/admin/games")
+        Error(Nil) -> "/admin/games"
       }
-    _ -> "/admin"
+    _ -> "/admin/games"
   }
 }

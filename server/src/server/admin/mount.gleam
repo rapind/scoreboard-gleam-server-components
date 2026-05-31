@@ -135,7 +135,7 @@ fn view(model: Model) -> element.Element(Message) {
       html.nav([attribute.class("nav")], [
         ui.nav_link("/games", "Games", False),
         ui.nav_link("/standings", "Standings", False),
-        ui.nav_link("/admin/games", "Admin", True),
+        ui.nav_link(admin.admin_games_path(), "Admin", True),
         ui.sign_out_button(),
         ui.theme_switch(),
       ]),

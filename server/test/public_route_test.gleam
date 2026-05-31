@@ -1,10 +1,10 @@
 import generated/routes/public.{
-  Games, GamesId, NotFound, SignIn, Standings, Team,
+  Games, GamesId, Home, NotFound, SignIn, Standings, TeamsSlug,
 }
 import gleeunit/should
 
-pub fn root_parses_as_games_test() -> Nil {
-  should.equal(public.parse_path("/"), Games)
+pub fn root_parses_as_home_test() -> Nil {
+  should.equal(public.parse_path("/"), Home)
 }
 
 pub fn games_parses_as_games_test() -> Nil {
@@ -22,14 +22,14 @@ pub fn standings_parses_as_standings_test() -> Nil {
 pub fn team_slug_parses_as_team_test() -> Nil {
   should.equal(
     public.parse_path("/teams/toronto-towers"),
-    Team(slug: "toronto-towers"),
+    TeamsSlug(slug: "toronto-towers"),
   )
 }
 
 pub fn team_slug_percent_decoded_test() -> Nil {
   should.equal(
     public.parse_path("/teams/montr%C3%A9al-meteors"),
-    Team(slug: "montréal-meteors"),
+    TeamsSlug(slug: "montréal-meteors"),
   )
 }
 
@@ -47,4 +47,86 @@ pub fn too_many_segments_returns_not_found_test() -> Nil {
 
 pub fn query_string_does_not_break_parsing_test() -> Nil {
   should.equal(public.parse_path("/games/42?x=1"), GamesId(id: "42"))
+}
+
+pub fn invalid_percent_encoding_returns_not_found_test() -> Nil {
+  should.equal(public.parse_path("/teams/bad%ZZslug"), NotFound)
+}
+
+pub fn encoded_slash_stays_inside_dynamic_parameter_test() -> Nil {
+  should.equal(
+    public.parse_path("/teams/north%2Fsouth"),
+    TeamsSlug(slug: "north/south"),
+  )
+}
+
+pub fn route_to_path_encodes_dynamic_parameters_test() -> Nil {
+  should.equal(
+    public.route_to_path(TeamsSlug(slug: "north/south")),
+    "/teams/north%2Fsouth",
+  )
+}
+
+pub fn route_helpers_build_routes_test() -> Nil {
+  should.equal(public.home_route(), Home)
+  should.equal(public.games_route(), Games)
+  should.equal(public.games_id_route(id: "42"), GamesId(id: "42"))
+  should.equal(public.standings_route(), Standings)
+  should.equal(
+    public.teams_slug_route(slug: "toronto"),
+    TeamsSlug(slug: "toronto"),
+  )
+  should.equal(public.sign_in_route(), SignIn)
+}
+
+pub fn path_helpers_build_paths_test() -> Nil {
+  should.equal(public.home_path(), "/")
+  should.equal(public.games_path(), "/games")
+  should.equal(public.games_id_path(id: "42"), "/games/42")
+  should.equal(public.sign_in_path(), "/sign_in")
+  should.equal(
+    public.teams_slug_path(slug: "north/south"),
+    "/teams/north%2Fsouth",
+  )
+}
+
+pub fn route_to_url_appends_path_to_origin_test() -> Nil {
+  should.equal(
+    public.route_to_url(route: GamesId(id: "42"), origin: "https://scores.test"),
+    "https://scores.test/games/42",
+  )
+}
+
+pub fn route_to_url_trims_one_origin_slash_test() -> Nil {
+  should.equal(
+    public.route_to_url(route: Standings, origin: "https://scores.test/"),
+    "https://scores.test/standings",
+  )
+}
+
+pub fn url_helpers_build_urls_test() -> Nil {
+  should.equal(
+    public.home_url(origin: "https://scores.test/"),
+    "https://scores.test/",
+  )
+  should.equal(
+    public.games_url(origin: "https://scores.test/"),
+    "https://scores.test/games",
+  )
+  should.equal(
+    public.games_id_url(id: "42", origin: "https://scores.test/"),
+    "https://scores.test/games/42",
+  )
+  should.equal(
+    public.standings_url(origin: "https://scores.test"),
+    "https://scores.test/standings",
+  )
+  should.equal(
+    public.teams_slug_url(slug: "north/south", origin: "https://scores.test"),
+    "https://scores.test/teams/north%2Fsouth",
+  )
+  should.equal(
+    public.sign_in_url(origin: "https://scores.test/"),
+    "https://scores.test/sign_in",
+  )
 }

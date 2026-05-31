@@ -1,12 +1,19 @@
-import gleam/result
+//// Generated. Do not edit.
+////
+//// mount: public
+//// pages: src/public/pages
+//// route_root: /
+
+import gleam/bool
 import gleam/string
 import gleam/uri
 
 pub type Route {
+  Home
   Games
   GamesId(id: String)
   Standings
-  Team(slug: String)
+  TeamsSlug(slug: String)
   SignIn
   NotFound
 }
@@ -28,16 +35,123 @@ pub fn parse_path(raw: String) -> Route {
 
 fn parse(segments: List(String)) -> Route {
   case segments {
-    [] -> Games
+    [] -> Home
     ["games"] -> Games
-    ["games", id] -> GamesId(id: percent_decode(id))
+    ["games", id] ->
+      case percent_decode(id) {
+        Ok(id) -> GamesId(id:)
+        Error(Nil) -> NotFound
+      }
     ["standings"] -> Standings
-    ["teams", slug] -> Team(slug: percent_decode(slug))
+    ["teams", slug] ->
+      case percent_decode(slug) {
+        Ok(slug) -> TeamsSlug(slug:)
+        Error(Nil) -> NotFound
+      }
     ["sign_in"] -> SignIn
     _ -> NotFound
   }
 }
 
-fn percent_decode(value: String) -> String {
-  result.unwrap(uri.percent_decode(value), value)
+pub fn route_to_path(route: Route) -> String {
+  case route {
+    Home -> "/"
+    Games -> "/games"
+    GamesId(id:) -> "/games/" <> uri.percent_encode(id)
+    Standings -> "/standings"
+    TeamsSlug(slug:) -> "/teams/" <> uri.percent_encode(slug)
+    SignIn -> "/sign_in"
+    NotFound -> "/"
+  }
+}
+
+pub fn route_to_url(route route: Route, origin origin: String) -> String {
+  trim_trailing_slash(origin) <> route_to_path(route)
+}
+
+pub fn home_route() -> Route {
+  Home
+}
+
+pub fn home_path() -> String {
+  route_to_path(home_route())
+}
+
+pub fn home_url(origin origin: String) -> String {
+  route_to_url(route: home_route(), origin:)
+}
+
+pub fn games_route() -> Route {
+  Games
+}
+
+pub fn games_path() -> String {
+  route_to_path(games_route())
+}
+
+pub fn games_url(origin origin: String) -> String {
+  route_to_url(route: games_route(), origin:)
+}
+
+pub fn games_id_route(id id: String) -> Route {
+  GamesId(id:)
+}
+
+pub fn games_id_path(id id: String) -> String {
+  route_to_path(games_id_route(id:))
+}
+
+pub fn games_id_url(id id: String, origin origin: String) -> String {
+  route_to_url(route: games_id_route(id:), origin:)
+}
+
+pub fn standings_route() -> Route {
+  Standings
+}
+
+pub fn standings_path() -> String {
+  route_to_path(standings_route())
+}
+
+pub fn standings_url(origin origin: String) -> String {
+  route_to_url(route: standings_route(), origin:)
+}
+
+pub fn teams_slug_route(slug slug: String) -> Route {
+  TeamsSlug(slug:)
+}
+
+pub fn teams_slug_path(slug slug: String) -> String {
+  route_to_path(teams_slug_route(slug:))
+}
+
+pub fn teams_slug_url(slug slug: String, origin origin: String) -> String {
+  route_to_url(route: teams_slug_route(slug:), origin:)
+}
+
+pub fn sign_in_route() -> Route {
+  SignIn
+}
+
+pub fn sign_in_path() -> String {
+  route_to_path(sign_in_route())
+}
+
+pub fn sign_in_url(origin origin: String) -> String {
+  route_to_url(route: sign_in_route(), origin:)
+}
+
+fn percent_decode(value: String) -> Result(String, Nil) {
+  case uri.percent_decode(value) {
+    Ok(decoded) -> Ok(decoded)
+    Error(_) -> Error(Nil)
+  }
+}
+
+fn trim_trailing_slash(origin: String) -> String {
+  use <- bool.guard(
+    when: string.ends_with(origin, "/") == False,
+    return: origin,
+  )
+  string.drop_end(origin, 1)
 }

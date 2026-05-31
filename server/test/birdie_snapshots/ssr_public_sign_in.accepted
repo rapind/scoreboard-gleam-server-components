@@ -1,8 +1,6 @@
 ---
 version: 2.0.0
 title: ssr public sign in
-file: ./test/ssr_snapshot_test.gleam
-test_name: ssr_public_sign_in_snapshot_test
 ---
 <div class="scoreboard-app">
 <header class="topbar">
@@ -52,7 +50,7 @@ test_name: ssr_public_sign_in_snapshot_test
 <ul>
 <li>Route: /sign_in is a public server-component page wrapped in the same public shell.</li>
 <li>Form: sign-in submits through a normal HTTP POST instead of a WebSocket message.</li>
-<li>Session: the server validates the demo code, sets the encrypted session cookie, then redirects to /admin.</li>
+<li>Session: the server validates the demo code, sets the encrypted session cookie, then redirects to /admin/games.</li>
 <li>Theme: the device theme cookie keeps the sign-in form in sync with the rest of the app.</li>
 </ul>
 </details>
@@ -62,7 +60,7 @@ test_name: ssr_public_sign_in_snapshot_test
 <h1>Sign In</h1>
 <form action="/sign_in" method="post" style="display: grid; gap: 12px; margin-top: 16px;">
 <p class="muted">Demo sign-in code: A1Z9Q</p>
-<input name="return_to" type="hidden" value="/admin">
+<input name="return_to" type="hidden" value="/admin/games">
 <label>Email<input autocomplete="email" name="email" value="admin@example.com">
 </label>
 <label>Sign-in code<input autocomplete="one-time-code" name="code" value="A1Z9Q">

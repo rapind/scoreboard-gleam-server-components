@@ -59,7 +59,7 @@ pub fn public_mount_does_not_intercept_unknown_test() -> Nil {
 }
 
 pub fn admin_mount_intercepts_admin_root_test() -> Nil {
-  should.equal(nav.should_intercept(nav.AdminMount, "/admin"), True)
+  should.equal(nav.should_intercept(nav.AdminMount, "/admin"), False)
 }
 
 pub fn admin_mount_intercepts_admin_games_test() -> Nil {

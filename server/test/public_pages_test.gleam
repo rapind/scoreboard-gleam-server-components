@@ -98,11 +98,11 @@ pub fn path_change_loads_new_page_test() -> Nil {
   let registry = broadcast.spawn_registry()
   let app = mount.app(db, registry, can_access_admin: False)
 
-  // Start at / with the same synchronously loaded model used by SSR fallback.
-  let #(model, _init_effect) = app.init("/")
+  // Start at /games with the same synchronously loaded model used by SSR fallback.
+  let #(model, _init_effect) = app.init("/games")
   case model.current_page {
     mount.GamesPage(games.Loaded(_)) -> Nil
-    _ -> panic as "expected GamesPage Loaded at root"
+    _ -> panic as "expected GamesPage Loaded"
   }
 
   // Path change to /standings.

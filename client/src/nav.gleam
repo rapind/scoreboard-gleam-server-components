@@ -23,14 +23,13 @@ pub fn should_intercept(mount mount: MountType, path path: String) -> Bool {
 }
 
 fn is_admin_route(path: String) -> Bool {
-  path == "/admin" || string.starts_with(path, "/admin/")
+  string.starts_with(path, "/admin/")
 }
 
 fn is_public_route(path: String) -> Bool {
   let segments = string.split(path, "/")
   case segments {
     ["", ""] -> True
-    // "/"
     ["", "games"] -> True
     ["", "games", ..] -> True
     ["", "standings"] -> True
