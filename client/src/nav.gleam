@@ -23,7 +23,7 @@ pub fn should_intercept(mount mount: MountType, path path: String) -> Bool {
 }
 
 fn is_admin_route(path: String) -> Bool {
-  string.starts_with(path, "/admin/")
+  path == "/admin" || string.starts_with(path, "/admin/")
 }
 
 fn is_public_route(path: String) -> Bool {

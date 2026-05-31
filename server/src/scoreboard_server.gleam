@@ -852,14 +852,9 @@ fn handle_admin_path(
 ) -> Response(mist.ResponseData) {
   let path = "/" <> string.join(request.path_segments(req), "/")
 
-  case path {
-    "/admin" -> redirect("/admin/games")
-    _ ->
-      case check_admin_session(req, server_context) {
-        Ok(_) -> serve_admin_document(server_context:, req:, path:)
-        Error(Nil) ->
-          redirect("/sign_in?return_to=" <> uri.percent_encode(path))
-      }
+  case check_admin_session(req, server_context) {
+    Ok(_) -> serve_admin_document(server_context:, req:, path:)
+    Error(Nil) -> redirect("/sign_in?return_to=" <> uri.percent_encode(path))
   }
 }
 
@@ -1036,7 +1031,7 @@ fn find_pair(
 
 fn safe_admin_return_to(path: String) -> String {
   case path {
-    "/admin" -> "/admin/games"
+    "/admin" -> "/admin"
     _ ->
       case string.starts_with(path, "/admin/") {
         True -> path

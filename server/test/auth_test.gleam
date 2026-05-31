@@ -197,6 +197,19 @@ pub fn unauthenticated_admin_redirects_to_sign_in_test() -> Nil {
   should.equal(string.contains(location, "/sign_in?return_to="), True)
 }
 
+pub fn unauthenticated_admin_home_redirects_to_sign_in_test() -> Nil {
+  let assert Ok(db) = test_db.setup()
+  let server = production_server(db, 20_010 + 40)
+
+  let result = http_get("localhost", 20_010 + 40, "/admin")
+  process.send_exit(to: server.pid)
+
+  let assert Ok(#(status, headers, _body)) = result
+  should.equal(status, 302)
+  let location = find_header(headers, "location") |> result.unwrap(or: "")
+  should.equal(string.contains(location, "return_to=%2Fadmin"), True)
+}
+
 pub fn sign_in_with_valid_code_sets_cookie_test() -> Nil {
   let assert Ok(db) = test_db.setup()
   let server = production_server(db, 20_011)
@@ -252,6 +265,25 @@ pub fn sign_in_with_return_to_not_admin_falls_back_test() -> Nil {
   should.equal(status, 302)
   let location = find_header(headers, "location") |> result.unwrap(or: "")
   should.equal(location, "/admin/games")
+}
+
+pub fn sign_in_with_admin_home_return_to_is_allowed_test() -> Nil {
+  let assert Ok(db) = test_db.setup()
+  let server = production_server(db, 20_013 + 40)
+
+  let result =
+    http_post_form(
+      "localhost",
+      20_013 + 40,
+      "/sign_in",
+      "code=A1Z9Q&return_to=%2Fadmin",
+    )
+  process.send_exit(to: server.pid)
+
+  let assert Ok(#(status, headers, _body)) = result
+  should.equal(status, 302)
+  let location = find_header(headers, "location") |> result.unwrap(or: "")
+  should.equal(location, "/admin")
 }
 
 pub fn sign_out_clears_cookie_test() -> Nil {

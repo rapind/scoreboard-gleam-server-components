@@ -1,4 +1,4 @@
-import generated/routes/admin.{type Route, AdminGames, NotFound}
+import generated/routes/admin.{type Route, AdminGames, AdminHome, NotFound}
 import gleam/erlang/process
 import lustre
 import lustre/attribute
@@ -8,12 +8,13 @@ import lustre/element
 import lustre/element/html
 import lustre/server_component
 import server/admin/pages/games as games_page
+import server/admin/pages/home_ as home_page
 import server/broadcast.{type Broadcast, type Registry}
 import server/ui
 import sqlight
 
 pub type Model {
-  Model(current_page: Page)
+  Model(current_page: Page, current_route: Route)
 }
 
 pub type Page {
@@ -71,7 +72,10 @@ fn update(
         AdminGamesPage(page_model) -> {
           let #(new_model, _) =
             games_page.handle_broadcast(page_model, broadcast)
-          #(Model(current_page: AdminGamesPage(new_model)), effect.none())
+          #(
+            Model(..model, current_page: AdminGamesPage(new_model)),
+            effect.none(),
+          )
         }
         AdminNotFoundPage -> #(model, effect.none())
       }
@@ -84,7 +88,7 @@ fn update(
             games_page.update(db, page_model, inner)
           publish_if_mutation(registry:, msg: inner, old_model: page_model)
           #(
-            Model(current_page: AdminGamesPage(new_model)),
+            Model(..model, current_page: AdminGamesPage(new_model)),
             effect.map(page_effect, AdminGamesMsg),
           )
         }
@@ -105,6 +109,16 @@ pub fn ssr_view(
 
 fn explainer(route: Route) -> element.Element(Message) {
   case route {
+    AdminHome ->
+      ui.page_explainer("What this page exercises", [
+        "Route: the admin homepage is declared by home_.gleam at "
+          <> home_page.path
+          <> " and renders the score desk entry point.",
+        "Load: the score desk loads editable games and team lookup data from SQLite.",
+        "Mutations: score and final-state changes run on the server and return updated admin models.",
+        "Broadcast: successful mutations publish game events to public pages and other admin tabs.",
+        "Fanout: open score desks subscribe to all games so another tab patches the same cards.",
+      ])
     AdminGames ->
       ui.page_explainer("What this page exercises", [
         "Route: the admin server component mounts at /admin/games after the session cookie is accepted.",
@@ -143,7 +157,7 @@ fn view(model: Model) -> element.Element(Message) {
     case model.current_page {
       AdminGamesPage(page_model) -> {
         html.div([], [
-          explainer(AdminGames),
+          explainer(model.current_route),
           element.map(games_page.view(page_model), AdminGamesMsg),
         ])
       }
@@ -165,7 +179,7 @@ fn subscribe_effect(
   route route: Route,
 ) -> Effect(Message) {
   case route {
-    AdminGames ->
+    AdminHome | AdminGames ->
       server_component.select(fn(_dispatch, subject) {
         broadcast.subscribe(registry:, subject:, subscriptions: [
           broadcast.AllGames,
@@ -181,9 +195,12 @@ fn subscribe_effect(
 
 fn load_route(db db: sqlight.Connection, route route: Route) -> Model {
   case route {
-    AdminGames ->
-      Model(current_page: AdminGamesPage(games_page.initial_model(db)))
-    NotFound -> Model(current_page: AdminNotFoundPage)
+    AdminHome | AdminGames ->
+      Model(
+        current_page: AdminGamesPage(games_page.initial_model(db)),
+        current_route: route,
+      )
+    NotFound -> Model(current_page: AdminNotFoundPage, current_route: NotFound)
   }
 }
 

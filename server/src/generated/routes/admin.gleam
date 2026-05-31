@@ -9,6 +9,7 @@ import gleam/string
 import gleam/uri
 
 pub type Route {
+  AdminHome
   AdminGames
   NotFound
 }
@@ -36,6 +37,7 @@ pub fn parse_path(raw: String) -> Route {
 
 fn parse(segments: List(String)) -> Route {
   case segments {
+    [] -> AdminHome
     ["games"] -> AdminGames
     _ -> NotFound
   }
@@ -43,6 +45,7 @@ fn parse(segments: List(String)) -> Route {
 
 pub fn route_to_path(route: Route) -> String {
   case route {
+    AdminHome -> "/admin"
     AdminGames -> "/admin/games"
     NotFound -> "/admin"
   }
@@ -50,6 +53,18 @@ pub fn route_to_path(route: Route) -> String {
 
 pub fn route_to_url(route route: Route, origin origin: String) -> String {
   trim_trailing_slash(origin) <> route_to_path(route)
+}
+
+pub fn admin_home_route() -> Route {
+  AdminHome
+}
+
+pub fn admin_home_path() -> String {
+  route_to_path(admin_home_route())
+}
+
+pub fn admin_home_url(origin origin: String) -> String {
+  route_to_url(route: admin_home_route(), origin:)
 }
 
 pub fn admin_games_route() -> Route {
