@@ -222,7 +222,7 @@ Do not create `ToServer`, `ToClient`, codecs, generated protocol modules, or an 
 
 ### Use server effects for server-side work
 
-Server component updates should return Lustre effects for database writes, route loading, and live subscriptions. Do not hide these effects inside page helper calls.
+Server component updates should return Lustre effects for database writes, route loading, and broadcast subscriptions. Do not hide these effects inside page helper calls.
 
 ### Use `server_component.select` for live updates
 

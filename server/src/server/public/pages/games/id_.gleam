@@ -1,3 +1,4 @@
+import generated/proute/public/page_input
 import generated/sql/server/games_sql
 import gleam/int
 import gleam/io
@@ -10,8 +11,8 @@ import lustre/element/html
 import server/broadcast.{
   type Broadcast, type BroadcastSubscription, type LiveGame, GameUpdated,
 }
+import server/page_context.{type PageContext}
 import server/ui
-import sqlight.{type Connection}
 
 pub type Model {
   Loading
@@ -46,17 +47,27 @@ pub type Message {
   LoadFailed
 }
 
-pub fn init(db db: Connection, id id: String) -> #(Model, Effect(Message)) {
+pub fn init(
+  page_context page_context: PageContext,
+  route_params route_params: page_input.GamesIdRouteParams,
+  query_params _query_params: page_input.QueryParams,
+) -> #(Model, Effect(Message)) {
+  let page_input.GamesIdRouteParams(id:) = route_params
   case int.parse(id) {
-    Ok(n) -> #(Loading, load_game(db, n))
+    Ok(n) -> #(Loading, load_game(page_context, n))
     Error(Nil) -> #(NotFound, effect.none())
   }
 }
 
-pub fn initial_model(db db: Connection, id id: String) -> Model {
+pub fn initial_model(
+  page_context page_context: PageContext,
+  route_params route_params: page_input.GamesIdRouteParams,
+  query_params _query_params: page_input.QueryParams,
+) -> Model {
+  let page_input.GamesIdRouteParams(id:) = route_params
   case int.parse(id) {
     Ok(n) ->
-      case load_game_data(db:, id: n) {
+      case load_game_data(page_context:, id: n) {
         Ok(game) -> Loaded(game:)
         Error(RowNotFound) -> NotFound
         Error(DatabaseError) -> Failed
@@ -66,10 +77,10 @@ pub fn initial_model(db db: Connection, id id: String) -> Model {
 }
 
 pub fn load_game_data(
-  db db: Connection,
+  page_context page_context: PageContext,
   id id: Int,
 ) -> Result(GameDetail, LoadError) {
-  case games_sql.get_game(db, id) {
+  case games_sql.get_game(page_context, id) {
     Ok([row, ..]) -> Ok(row_to_detail(row))
     Ok([]) -> Error(RowNotFound)
     Error(e) -> {
@@ -183,9 +194,9 @@ fn live_to_detail(
   )
 }
 
-fn load_game(db: Connection, id: Int) -> Effect(Message) {
+fn load_game(page_context: PageContext, id: Int) -> Effect(Message) {
   effect.from(fn(dispatch) {
-    case load_game_data(db:, id:) {
+    case load_game_data(page_context:, id:) {
       Ok(game) -> dispatch(LoadedGame(game))
       Error(RowNotFound) -> dispatch(GameNotFound)
       Error(DatabaseError) -> dispatch(LoadFailed)

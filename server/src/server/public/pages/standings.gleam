@@ -1,3 +1,4 @@
+import generated/proute/public/page_input
 import generated/sql/server/standings_sql
 import gleam/int
 import gleam/io
@@ -9,8 +10,8 @@ import lustre/effect.{type Effect}
 import lustre/element.{type Element}
 import lustre/element/html
 import server/broadcast.{type BroadcastSubscription, AllGames}
+import server/page_context.{type PageContext}
 import server/ui
-import sqlight.{type Connection}
 
 pub type Model {
   Loading
@@ -35,19 +36,27 @@ pub type Message {
   LoadFailed
 }
 
-pub fn init(db: Connection) -> #(Model, Effect(Message)) {
-  #(Loading, load_standings(db))
+pub fn init(
+  page_context: PageContext,
+  _query_params: page_input.QueryParams,
+) -> #(Model, Effect(Message)) {
+  #(Loading, load_standings(page_context))
 }
 
-pub fn initial_model(db: Connection) -> Model {
-  case load_standings_data(db) {
+pub fn initial_model(
+  page_context: PageContext,
+  _query_params: page_input.QueryParams,
+) -> Model {
+  case load_standings_data(page_context) {
     Ok(rows) -> Loaded(rows:)
     Error(Nil) -> Failed
   }
 }
 
-pub fn load_standings_data(db: Connection) -> Result(List(StandingRow), Nil) {
-  case standings_sql.list_standings(db) {
+pub fn load_standings_data(
+  page_context: PageContext,
+) -> Result(List(StandingRow), Nil) {
+  case standings_sql.list_standings(page_context) {
     Ok(rows) -> Ok(list.map(rows, row_to_standing))
     Error(e) -> {
       io.println_error("Failed to load standings: " <> string.inspect(e))
@@ -128,13 +137,13 @@ pub fn subscriptions(_model: Model) -> List(BroadcastSubscription) {
   [AllGames]
 }
 
-pub fn reload(db: Connection) -> Effect(Message) {
-  effect.map(load_standings(db), fn(msg) { msg })
+pub fn reload(page_context: PageContext) -> Effect(Message) {
+  effect.map(load_standings(page_context), fn(msg) { msg })
 }
 
-fn load_standings(db: Connection) -> Effect(Message) {
+fn load_standings(page_context: PageContext) -> Effect(Message) {
   effect.from(fn(dispatch) {
-    case load_standings_data(db) {
+    case load_standings_data(page_context) {
       Ok(rows) -> dispatch(LoadedStandings(rows))
       Error(Nil) -> dispatch(LoadFailed)
     }

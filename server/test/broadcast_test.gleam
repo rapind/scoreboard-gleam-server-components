@@ -1,3 +1,4 @@
+import generated/proute/admin/page_input
 import generated/proute/admin/pages as admin_pages
 import generated/proute/public/pages as public_pages
 import gleam/erlang/process
@@ -441,7 +442,7 @@ pub fn path_change_preserves_store_subject_test() -> Nil {
 
 pub fn invalid_score_produces_local_error_not_published_test() -> Nil {
   let assert Ok(db) = test_db.setup()
-  let #(model, _) = admin_page.init(db)
+  let #(model, _) = admin_page.init(db, page_input.empty_query_params())
   let #(loaded, _) =
     admin_page.update(db, model, admin_page.GamesLoaded([], []))
   let #(after, _) =

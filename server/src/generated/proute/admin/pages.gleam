@@ -5,76 +5,88 @@
 //// route_root: /admin
 ////
 //// This module is the generated bridge between admin route values and admin
-//// page modules. It keeps the hand-written admin mount focused on its shell and
-//// server-component runtime wiring.
+//// page modules. It owns the repetitive Lustre wiring: page unions, page
+//// messages, loading dispatch, update forwarding, and rendering dispatch.
 
+import generated/proute/admin/page_input
 import generated/proute/admin/routes
 import lustre/effect.{type Effect}
 import lustre/element
 import server/admin/pages/games as games_page
-import server/broadcast.{
-  type Broadcast, type BroadcastSubscription, type Registry,
-}
-import server/ui
-import sqlight.{type Connection}
+import server/admin/pages/not_found_ as not_found_page
+import server/page_context.{type PageContext}
 
 /// Page models generated from the admin page tree.
 pub type Page {
   AdminGamesPage(model: games_page.Model)
-  AdminNotFoundPage
+  AdminNotFoundPage(model: not_found_page.Model)
 }
 
 /// Page messages generated from the admin page tree.
 pub type Message {
   AdminGamesMsg(msg: games_page.Message)
+  AdminNotFoundMsg(msg: not_found_page.Message)
 }
 
-/// Result of parsing a raw path and loading its admin page.
+/// Load the admin page for a route.
 ///
-/// Admin loading is synchronous in this app, so the result carries the parsed
-/// route, loaded page model, and route-level subscriptions.
-pub type PathLoad {
-  PathLoad(
-    route: routes.Route,
-    page: Page,
-    subscriptions: List(BroadcastSubscription),
-  )
-}
-
-/// Parse a raw path and load the matching admin page.
-pub fn load_path(db db: Connection, raw_path raw_path: String) -> PathLoad {
-  let route = routes.parse_path(raw_path)
-  PathLoad(
-    route:,
-    page: load(db:, route:),
-    subscriptions: route_subscriptions(route),
-  )
-}
-
-// Load the active admin page for a generated route.
-fn load(db db: Connection, route route: routes.Route) -> Page {
+/// The admin mount supplies the app page context. This generated function
+/// forwards that page context into the matching page module's conventional
+/// `init` function.
+pub fn load(
+  page_context page_context: PageContext,
+  query_params query_params: page_input.QueryParams,
+  route route: routes.Route,
+) -> #(Page, Effect(Message)) {
   case route {
-    routes.AdminHome | routes.AdminGames ->
-      AdminGamesPage(games_page.initial_model(db))
-    routes.NotFound -> AdminNotFoundPage
+    routes.AdminHome | routes.AdminGames -> {
+      let #(page_model, effect) = games_page.init(page_context, query_params)
+      #(AdminGamesPage(page_model), effect.map(effect, AdminGamesMsg))
+    }
+
+    routes.NotFound -> {
+      let #(page_model, effect) =
+        not_found_page.init(page_context, query_params)
+      #(AdminNotFoundPage(page_model), effect.map(effect, AdminNotFoundMsg))
+    }
   }
 }
 
-/// Forward a generated admin page message.
+/// Build the admin page model for synchronous server rendering.
+pub fn load_sync(
+  page_context page_context: PageContext,
+  query_params query_params: page_input.QueryParams,
+  route route: routes.Route,
+) -> Page {
+  case route {
+    routes.AdminHome | routes.AdminGames ->
+      AdminGamesPage(games_page.initial_model(page_context, query_params))
+
+    routes.NotFound ->
+      AdminNotFoundPage(not_found_page.initial_model(page_context, query_params))
+  }
+}
+
+/// Forward an admin page message to the active page.
 ///
-/// The generated layer owns the repetitive page-message case expression and the
-/// score-change broadcast convention used by the admin page.
+/// Some admin updates need the page context because they mutate server-side
+/// state. The generated function passes that page context through without
+/// knowing what it contains.
 pub fn update(
-  db db: Connection,
-  registry registry: Registry,
+  page_context page_context: PageContext,
   page page: Page,
   message message: Message,
 ) -> #(Page, Effect(Message)) {
   case page, message {
     AdminGamesPage(page_model), AdminGamesMsg(inner) -> {
-      let #(new_model, page_effect) = games_page.update(db, page_model, inner)
-      publish_if_mutation(registry:, msg: inner, old_model: page_model)
+      let #(new_model, page_effect) =
+        games_page.update(page_context, page_model, inner)
       #(AdminGamesPage(new_model), effect.map(page_effect, AdminGamesMsg))
+    }
+
+    AdminNotFoundPage(page_model), AdminNotFoundMsg(inner) -> {
+      let #(new_model, page_effect) = not_found_page.update(page_model, inner)
+      #(AdminNotFoundPage(new_model), effect.map(page_effect, AdminNotFoundMsg))
     }
 
     _, _ -> #(page, effect.none())
@@ -88,63 +100,8 @@ pub fn view(page: Page) -> element.Element(Message) {
       games_page.view(page_model)
       |> element.map(AdminGamesMsg)
 
-    AdminNotFoundPage -> ui.not_found_view()
-  }
-}
-
-// Choose admin subscriptions from the route before page rendering.
-fn route_subscriptions(route: routes.Route) -> List(BroadcastSubscription) {
-  case route {
-    routes.AdminHome | routes.AdminGames -> [broadcast.AllGames]
-    routes.NotFound -> []
-  }
-}
-
-/// Apply a game broadcast to the active admin page.
-pub fn handle_broadcast(
-  page page: Page,
-  broadcast broadcast: Broadcast,
-) -> #(Page, Effect(Message)) {
-  case page {
-    AdminGamesPage(page_model) -> {
-      let #(new_model, _effect) =
-        games_page.handle_broadcast(page_model, broadcast)
-      #(AdminGamesPage(new_model), effect.none())
-    }
-
-    AdminNotFoundPage -> #(page, effect.none())
-  }
-}
-
-// Publish live-game updates after admin mutations. The admin page owns the
-// database write; the generated glue owns notifying the running app that the
-// game changed.
-fn publish_if_mutation(
-  registry registry: Registry,
-  msg msg: games_page.Message,
-  old_model old_model: games_page.Model,
-) -> Nil {
-  let teams = case old_model {
-    games_page.Loaded(data) -> data.teams
-    _ -> []
-  }
-  case msg {
-    games_page.ScoreUpdated(game) ->
-      broadcast.publish(
-        registry:,
-        broadcast: broadcast.GameUpdated(game: games_page.admin_game_to_live(
-          game,
-          teams,
-        )),
-      )
-    games_page.GameFinalized(game) ->
-      broadcast.publish(
-        registry:,
-        broadcast: broadcast.GameUpdated(game: games_page.admin_game_to_live(
-          game,
-          teams,
-        )),
-      )
-    _ -> Nil
+    AdminNotFoundPage(page_model) ->
+      not_found_page.view(page_model)
+      |> element.map(AdminNotFoundMsg)
   }
 }

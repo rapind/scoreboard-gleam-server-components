@@ -1,12 +1,10 @@
+import generated/proute/public/page_input
 import gleam/list
-import gleam/result
-import gleam/string
-import gleam/uri
 import lustre/attribute
 import lustre/effect.{type Effect}
 import lustre/element.{type Element}
 import lustre/element/html
-import sqlight
+import server/page_context.{type PageContext}
 
 pub type Model {
   SignInForm(error: Bool, return_to: String)
@@ -17,11 +15,34 @@ pub type Message {
 }
 
 pub fn init(
-  _db: sqlight.Connection,
-  raw_path: String,
+  page_context page_context: PageContext,
+  query_params query_params: page_input.QueryParams,
 ) -> #(Model, Effect(Message)) {
-  let return_to = extract_return_to(raw_path)
-  #(SignInForm(error: False, return_to:), effect.none())
+  #(initial_model(page_context:, query_params:), effect.none())
+}
+
+pub fn initial_model(
+  page_context _page_context: PageContext,
+  query_params query_params: page_input.QueryParams,
+) -> Model {
+  let return_to = case first_query_param(query_params:, key: "return_to") {
+    Ok(path) -> path
+    Error(Nil) -> "/admin/games"
+  }
+  SignInForm(error: False, return_to:)
+}
+
+fn first_query_param(
+  query_params query_params: page_input.QueryParams,
+  key key: String,
+) -> Result(String, Nil) {
+  let page_input.QueryParams(values) = query_params
+  list.find_map(values, fn(pair) {
+    case pair.0 == key {
+      True -> Ok(pair.1)
+      False -> Error(Nil)
+    }
+  })
 }
 
 pub fn update(
@@ -80,22 +101,4 @@ pub fn view(model: Model) -> Element(Message) {
       ],
     ),
   ])
-}
-
-fn extract_return_to(raw_path: String) -> String {
-  case string.split(raw_path, "?") {
-    [_, query] ->
-      case uri.parse_query(query) {
-        Ok(pairs) ->
-          list.find_map(pairs, fn(pair) {
-            case pair.0 {
-              "return_to" -> Ok(pair.1)
-              _ -> Error(Nil)
-            }
-          })
-          |> result.unwrap(or: "/admin/games")
-        Error(Nil) -> "/admin/games"
-      }
-    _ -> "/admin/games"
-  }
 }

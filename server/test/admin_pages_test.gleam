@@ -1,3 +1,4 @@
+import generated/proute/admin/page_input
 import generated/proute/admin/pages as admin_pages
 import generated/sql/server/games_sql
 import gleam/list
@@ -18,7 +19,7 @@ pub fn admin_games_loads_seeded_data_test() -> Nil {
   should.equal(games != [], True)
 
   // Drive the page update
-  let #(model, _) = admin_page.init(db)
+  let #(model, _) = admin_page.init(db, page_input.empty_query_params())
   let assert Ok(teams) = admin_page.list_teams_data(db)
   let #(loaded, _) =
     admin_page.update(db, model, admin_page.GamesLoaded(games:, teams:))
@@ -37,7 +38,7 @@ pub fn admin_games_loads_seeded_data_test() -> Nil {
 
 pub fn admin_games_failed_state_test() -> Nil {
   let assert Ok(db) = test_db.setup()
-  let #(model, _) = admin_page.init(db)
+  let #(model, _) = admin_page.init(db, page_input.empty_query_params())
 
   let #(failed, _) = admin_page.update(db, model, admin_page.GamesFailed)
   case failed {
@@ -87,7 +88,7 @@ pub fn mark_final_persists_to_db_test() -> Nil {
 
 pub fn negative_scores_rejected_as_local_error_test() -> Nil {
   let assert Ok(db) = test_db.setup()
-  let #(model, _) = admin_page.init(db)
+  let #(model, _) = admin_page.init(db, page_input.empty_query_params())
   let #(loaded, _) =
     admin_page.update(db, model, admin_page.GamesLoaded([], []))
 
@@ -112,7 +113,7 @@ pub fn negative_scores_rejected_as_local_error_test() -> Nil {
 
 pub fn update_after_failed_state_is_noop_test() -> Nil {
   let assert Ok(db) = test_db.setup()
-  let #(model, _) = admin_page.init(db)
+  let #(model, _) = admin_page.init(db, page_input.empty_query_params())
   let #(failed, _) = admin_page.update(db, model, admin_page.GamesFailed)
 
   let #(after, _) =

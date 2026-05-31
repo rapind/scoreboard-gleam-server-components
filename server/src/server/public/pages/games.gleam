@@ -1,3 +1,4 @@
+import generated/proute/public/page_input
 import generated/sql/server/games_sql
 import gleam/int
 import gleam/io
@@ -11,8 +12,8 @@ import server/broadcast.{
   type Broadcast, type BroadcastSubscription, type LiveGame, AllGames,
   GameUpdated,
 }
+import server/page_context.{type PageContext}
 import server/ui
-import sqlight.{type Connection}
 
 pub type Model {
   Loading
@@ -39,19 +40,27 @@ pub type Message {
   LoadFailed
 }
 
-pub fn init(db: Connection) -> #(Model, Effect(Message)) {
-  #(Loading, load_games(db))
+pub fn init(
+  page_context: PageContext,
+  _query_params: page_input.QueryParams,
+) -> #(Model, Effect(Message)) {
+  #(Loading, load_games(page_context))
 }
 
-pub fn initial_model(db: Connection) -> Model {
-  case load_games_data(db) {
+pub fn initial_model(
+  page_context: PageContext,
+  _query_params: page_input.QueryParams,
+) -> Model {
+  case load_games_data(page_context) {
     Ok(games) -> Loaded(games:)
     Error(Nil) -> Failed
   }
 }
 
-pub fn load_games_data(db: Connection) -> Result(List(GameSummary), Nil) {
-  case games_sql.list_public_games(db, "") {
+pub fn load_games_data(
+  page_context: PageContext,
+) -> Result(List(GameSummary), Nil) {
+  case games_sql.list_public_games(page_context, "") {
     Ok(rows) -> Ok(list.map(rows, row_to_summary))
     Error(e) -> {
       io.println_error("Failed to load games: " <> string.inspect(e))
@@ -163,9 +172,9 @@ fn replace_game_in_list(
   })
 }
 
-fn load_games(db: Connection) -> Effect(Message) {
+fn load_games(page_context: PageContext) -> Effect(Message) {
   effect.from(fn(dispatch) {
-    case load_games_data(db) {
+    case load_games_data(page_context) {
       Ok(games) -> dispatch(LoadedGames(games))
       Error(Nil) -> dispatch(LoadFailed)
     }

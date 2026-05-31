@@ -1,3 +1,4 @@
+import generated/proute/public/page_input
 import generated/sql/server/games_sql
 import generated/sql/server/teams_sql
 import gleam/int
@@ -12,8 +13,8 @@ import lustre/element/html
 import server/broadcast.{
   type Broadcast, type BroadcastSubscription, type LiveGame, GameUpdated,
 }
+import server/page_context.{type PageContext}
 import server/ui
-import sqlight.{type Connection}
 
 pub type Model {
   Loading
@@ -59,21 +60,34 @@ pub type Message {
   LoadFailed
 }
 
-pub fn init(db db: Connection, slug slug: String) -> #(Model, Effect(Message)) {
-  #(Loading, reload(db:, slug:))
+pub fn init(
+  page_context page_context: PageContext,
+  route_params route_params: page_input.TeamsSlugRouteParams,
+  query_params _query_params: page_input.QueryParams,
+) -> #(Model, Effect(Message)) {
+  let page_input.TeamsSlugRouteParams(slug:) = route_params
+  #(Loading, reload(page_context:, slug:))
 }
 
-pub fn initial_model(db db: Connection, slug slug: String) -> Model {
-  case load_team_data(db:, slug:) {
+pub fn initial_model(
+  page_context page_context: PageContext,
+  route_params route_params: page_input.TeamsSlugRouteParams,
+  query_params _query_params: page_input.QueryParams,
+) -> Model {
+  let page_input.TeamsSlugRouteParams(slug:) = route_params
+  case load_team_data(page_context:, slug:) {
     Ok(#(team, games)) -> Loaded(team:, games:)
     Error(RowNotFound) -> NotFound
     Error(DatabaseError) -> Failed
   }
 }
 
-pub fn reload(db db: Connection, slug slug: String) -> Effect(Message) {
+pub fn reload(
+  page_context page_context: PageContext,
+  slug slug: String,
+) -> Effect(Message) {
   effect.from(fn(dispatch) {
-    case load_team_data(db:, slug:) {
+    case load_team_data(page_context:, slug:) {
       Ok(#(team, games)) -> dispatch(LoadedTeam(team:, games:))
       Error(RowNotFound) -> dispatch(TeamNotFound)
       Error(DatabaseError) -> dispatch(LoadFailed)
@@ -82,10 +96,10 @@ pub fn reload(db db: Connection, slug slug: String) -> Effect(Message) {
 }
 
 pub fn load_team_data(
-  db db: Connection,
+  page_context page_context: PageContext,
   slug slug: String,
 ) -> Result(#(TeamDetail, List(TeamGame)), LoadError) {
-  case teams_sql.get_team_by_slug(db, slug) {
+  case teams_sql.get_team_by_slug(page_context, slug) {
     Ok([row, ..]) -> {
       let code = option.unwrap(row.code, "")
       let team =
@@ -98,7 +112,7 @@ pub fn load_team_data(
           points_for: row.points_for,
           points_against: row.points_against,
         )
-      case games_sql.list_public_games(db, code) {
+      case games_sql.list_public_games(page_context, code) {
         Ok(rows) -> Ok(#(team, list.map(rows, row_to_team_game)))
         Error(e) -> {
           io.println_error(

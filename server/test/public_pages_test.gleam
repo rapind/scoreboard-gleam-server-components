@@ -1,3 +1,4 @@
+import generated/proute/public/page_input
 import generated/proute/public/pages as public_pages
 import gleam/string
 import gleeunit/should
@@ -12,8 +13,9 @@ import support/test_db
 
 pub fn games_list_loads_seeded_data_test() -> Nil {
   let assert Ok(db) = test_db.setup()
+  let query_params = page_input.empty_query_params()
 
-  let #(model, _effect) = games.init(db)
+  let #(model, _effect) = games.init(db, query_params)
   let assert Ok(data) = games.load_games_data(db)
   let #(loaded, _) = games.update(model, games.LoadedGames(data))
   let rendered = inspect(games.view(loaded))
@@ -22,9 +24,12 @@ pub fn games_list_loads_seeded_data_test() -> Nil {
 
 pub fn game_detail_loads_seeded_data_test() -> Nil {
   let assert Ok(db) = test_db.setup()
+  let query_params = page_input.empty_query_params()
+  let route_params = page_input.GamesIdRouteParams(id: "1")
 
-  let #(model, _effect) = game_detail.init(db:, id: "1")
-  let assert Ok(data) = game_detail.load_game_data(db:, id: 1)
+  let #(model, _effect) =
+    game_detail.init(page_context: db, route_params:, query_params:)
+  let assert Ok(data) = game_detail.load_game_data(page_context: db, id: 1)
   let #(loaded, _) = game_detail.update(model, game_detail.LoadedGame(data))
   let rendered = inspect(game_detail.view(loaded))
   should.equal(string.contains(rendered, "Toronto Towers"), True)
@@ -32,9 +37,12 @@ pub fn game_detail_loads_seeded_data_test() -> Nil {
 
 pub fn game_detail_not_found_test() -> Nil {
   let assert Ok(db) = test_db.setup()
+  let query_params = page_input.empty_query_params()
+  let route_params = page_input.GamesIdRouteParams(id: "999")
 
-  let #(model, _effect) = game_detail.init(db:, id: "999")
-  let result = game_detail.load_game_data(db:, id: 999)
+  let #(model, _effect) =
+    game_detail.init(page_context: db, route_params:, query_params:)
+  let result = game_detail.load_game_data(page_context: db, id: 999)
   let #(after, _) = case result {
     Error(game_detail.RowNotFound) ->
       game_detail.update(model, game_detail.GameNotFound)
@@ -46,8 +54,11 @@ pub fn game_detail_not_found_test() -> Nil {
 
 pub fn invalid_game_id_is_not_found_test() -> Nil {
   let assert Ok(db) = test_db.setup()
+  let query_params = page_input.empty_query_params()
+  let route_params = page_input.GamesIdRouteParams(id: "abc")
 
-  let #(model, _effect) = game_detail.init(db:, id: "abc")
+  let #(model, _effect) =
+    game_detail.init(page_context: db, route_params:, query_params:)
   case model {
     game_detail.NotFound -> Nil
     _ -> panic as "expected NotFound"
@@ -58,8 +69,9 @@ pub fn invalid_game_id_is_not_found_test() -> Nil {
 
 pub fn standings_loads_seeded_data_test() -> Nil {
   let assert Ok(db) = test_db.setup()
+  let query_params = page_input.empty_query_params()
 
-  let #(model, _effect) = standings_page.init(db)
+  let #(model, _effect) = standings_page.init(db, query_params)
   let assert Ok(data) = standings_page.load_standings_data(db)
   let #(loaded, _) =
     standings_page.update(model, standings_page.LoadedStandings(data))
@@ -69,10 +81,13 @@ pub fn standings_loads_seeded_data_test() -> Nil {
 
 pub fn team_detail_loads_seeded_data_test() -> Nil {
   let assert Ok(db) = test_db.setup()
+  let query_params = page_input.empty_query_params()
+  let route_params = page_input.TeamsSlugRouteParams(slug: "toronto-towers")
 
-  let #(model, _effect) = team_page.init(db:, slug: "toronto-towers")
+  let #(model, _effect) =
+    team_page.init(page_context: db, route_params:, query_params:)
   let assert Ok(#(team, games)) =
-    team_page.load_team_data(db:, slug: "toronto-towers")
+    team_page.load_team_data(page_context: db, slug: "toronto-towers")
   let #(loaded, _) =
     team_page.update(model, team_page.LoadedTeam(team:, games:))
   let rendered = inspect(team_page.view(loaded))
@@ -81,9 +96,12 @@ pub fn team_detail_loads_seeded_data_test() -> Nil {
 
 pub fn missing_team_is_not_found_test() -> Nil {
   let assert Ok(db) = test_db.setup()
+  let query_params = page_input.empty_query_params()
+  let route_params = page_input.TeamsSlugRouteParams(slug: "nonexistent")
 
-  let #(model, _effect) = team_page.init(db:, slug: "nonexistent")
-  let result = team_page.load_team_data(db:, slug: "nonexistent")
+  let #(model, _effect) =
+    team_page.init(page_context: db, route_params:, query_params:)
+  let result = team_page.load_team_data(page_context: db, slug: "nonexistent")
   let #(after, _) = case result {
     Error(team_page.RowNotFound) ->
       team_page.update(model, team_page.TeamNotFound)

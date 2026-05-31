@@ -1,11 +1,9 @@
 import generated/proute/admin/routes as admin
 import gleeunit/should
 import server/admin/pages/home_ as home_page
-import server/admin/pages/not_found_ as not_found_page
 
 pub fn marker_page_modules_are_route_sources_test() -> Nil {
   let _home_source = home_page.RouteSource
-  let _not_found_source = not_found_page.RouteSource
   Nil
 }
 

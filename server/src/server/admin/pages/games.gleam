@@ -1,3 +1,4 @@
+import generated/proute/admin/page_input
 import generated/sql/server/games_sql
 import generated/sql/server/teams_sql
 import gleam/dynamic/decode
@@ -12,6 +13,7 @@ import lustre/element.{type Element}
 import lustre/element/html
 import lustre/event
 import server/broadcast.{type Broadcast, type LiveGame, LiveGame}
+import server/page_context.{type PageContext}
 import server/ui
 import sqlight.{type Connection}
 
@@ -69,14 +71,20 @@ pub type Message {
   DismissError
 }
 
-pub fn init(db: Connection) -> #(Model, Effect(Message)) {
-  #(Loading, load_games_and_teams(db))
+pub fn init(
+  page_context: PageContext,
+  _query_params: page_input.QueryParams,
+) -> #(Model, Effect(Message)) {
+  #(Loading, load_games_and_teams(page_context))
 }
 
-pub fn initial_model(db: Connection) -> Model {
-  case list_admin_games_data(db:) {
+pub fn initial_model(
+  page_context: PageContext,
+  _query_params: page_input.QueryParams,
+) -> Model {
+  case list_admin_games_data(db: page_context) {
     Ok(games) ->
-      case list_teams_data(db) {
+      case list_teams_data(page_context) {
         Ok(teams) -> Loaded(LoadedData(games:, teams:, error: None))
         Error(Nil) -> Failed
       }
@@ -85,7 +93,7 @@ pub fn initial_model(db: Connection) -> Model {
 }
 
 pub fn update(
-  db db: Connection,
+  page_context page_context: PageContext,
   model model: Model,
   msg msg: Message,
 ) -> #(Model, Effect(Message)) {
@@ -102,7 +110,13 @@ pub fn update(
         True -> set_error(model, "Scores cannot be negative")
         False -> #(
           model,
-          update_score(db:, game_id:, home_score:, away_score:, period:),
+          update_score(
+            db: page_context,
+            game_id:,
+            home_score:,
+            away_score:,
+            period:,
+          ),
         )
       }
 
@@ -111,7 +125,7 @@ pub fn update(
 
     FinalSubmitted(game_id) ->
       case model {
-        Loaded(_) -> #(model, mark_final(db:, game_id:))
+        Loaded(_) -> #(model, mark_final(db: page_context, game_id:))
         _ -> #(model, effect.none())
       }
 

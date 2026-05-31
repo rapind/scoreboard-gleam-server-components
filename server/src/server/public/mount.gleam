@@ -1,26 +1,32 @@
 //// Public server-component mount.
 ////
 //// A mount is the glue between generated Proute modules and the Lustre runtime.
-//// Generated routes parse the URL, generated page glue chooses the active page,
-//// each page module owns its own model and update logic, and this module owns
-//// everything shared by the public section: the shell, nav, path changes, and
-//// subscription subject lifecycle.
+//// Generated routes parse the URL, generated page glue wraps page models and
+//// messages, each page module owns its own state, and this module owns
+//// everything runtime-specific for the public section: the shell, nav, path
+//// changes, broadcast subscriptions, and subscription subject lifecycle.
 ////
 //// The page-specific repetition lives in `generated/proute/public/pages.gleam`.
 //// This file shows the part that stays hand-written: how a server component
 //// keeps one long-lived runtime alive while the browser URL moves between pages.
 
+import generated/proute/public/page_input
 import generated/proute/public/pages
 import generated/proute/public/routes
 import gleam/erlang/process
 import gleam/option.{type Option, None, Some}
+import gleam/string
+import gleam/uri
 import lustre
 import lustre/attribute
 import lustre/component
 import lustre/effect.{type Effect}
 import lustre/element.{type Element}
 import lustre/element/html
-import server/broadcast.{type Broadcast, type Registry}
+import server/broadcast.{
+  type Broadcast, type BroadcastSubscription, type Registry,
+}
+import server/public/subscriptions
 import server/runtime/server_component_broadcast
 import server/ui
 import sqlight.{type Connection}
@@ -58,6 +64,19 @@ pub type Message {
   PageMsg(msg: pages.Message)
 }
 
+type PathLoad {
+  PathLoad(
+    route: routes.Route,
+    page: pages.Page,
+    effect: Effect(pages.Message),
+    subscriptions: List(BroadcastSubscription),
+  )
+}
+
+type SyncPathLoad {
+  SyncPathLoad(route: routes.Route, page: pages.Page)
+}
+
 //
 // Entry Points
 //
@@ -87,7 +106,7 @@ pub fn app(
 /// Render the public shell synchronously for the HTTP fallback document.
 ///
 /// WebSocket hydration starts from the same path, so SSR and live routing share
-/// the generated route parser and route loading rules. That keeps the first HTML
+/// the generated route parser and app-owned loading rules. That keeps the first HTML
 /// response and the hydrated component from disagreeing about which page is
 /// active.
 pub fn ssr_view(
@@ -95,7 +114,7 @@ pub fn ssr_view(
   path path: String,
   can_access_admin can_access_admin: Bool,
 ) -> Element(Message) {
-  pages.load_path_sync(db:, raw_path: path)
+  load_path_sync(db:, raw_path: path)
   |> initial_model(can_access_admin:)
   |> view
 }
@@ -114,7 +133,7 @@ fn init(
   can_access_admin can_access_admin: Bool,
 ) -> #(Model, Effect(Message)) {
   let model =
-    pages.load_path_sync(db:, raw_path: initial_path)
+    load_path_sync(db:, raw_path: initial_path)
     |> initial_model(can_access_admin:)
   let sub_effect = subscribe_effect(registry:, route: model.current_route)
   #(model, sub_effect)
@@ -131,21 +150,28 @@ fn update(
   case msg {
     BroadcastReceived(broadcast) -> {
       let #(page, page_effect) =
-        pages.handle_broadcast(db:, page: model.current_page, broadcast:)
-      #(Model(..model, current_page: page), effect.map(page_effect, PageMsg))
+        subscriptions.handle_broadcast(
+          db:,
+          page: model.current_page,
+          broadcast:,
+        )
+      #(
+        Model(..model, current_page: page),
+        effect.map(page_effect, fn(msg) { PageMsg(msg) }),
+      )
     }
 
     StoreSubject(subject) -> {
       broadcast.replace_subscriptions(
         registry:,
         subject: Some(subject),
-        subscriptions: pages.subscriptions(model.current_page),
+        subscriptions: subscriptions.subscriptions(model.current_page),
       )
       #(Model(..model, sub_subject: Some(subject)), effect.none())
     }
 
     PathChanged(path) -> {
-      let loaded = pages.load_path(db:, raw_path: path)
+      let loaded = load_path(db:, raw_path: path)
       broadcast.replace_subscriptions(
         registry:,
         subject: model.sub_subject,
@@ -158,19 +184,22 @@ fn update(
           sub_subject: model.sub_subject,
           can_access_admin: model.can_access_admin,
         ),
-        effect.map(loaded.effect, PageMsg),
+        effect.map(loaded.effect, fn(msg) { PageMsg(msg) }),
       )
     }
 
     PageMsg(inner) -> {
-      let #(page, page_effect, subscriptions) =
+      let #(page, page_effect) =
         pages.update(page: model.current_page, message: inner)
       broadcast.replace_subscriptions(
         registry:,
         subject: model.sub_subject,
-        subscriptions:,
+        subscriptions: subscriptions.subscriptions(page),
       )
-      #(Model(..model, current_page: page), effect.map(page_effect, PageMsg))
+      #(
+        Model(..model, current_page: page),
+        effect.map(page_effect, fn(msg) { PageMsg(msg) }),
+      )
     }
   }
 }
@@ -293,7 +322,7 @@ fn view(model: Model) -> Element(Message) {
 }
 
 //
-// Broadcast
+// Subscriptions
 //
 
 // Register one long-lived process subject with the broadcast registry. Later
@@ -307,17 +336,17 @@ fn subscribe_effect(
   // so they cannot yet express their final subscription shape.
   server_component_broadcast.subscribe_effect(
     registry:,
-    subscriptions: pages.route_subscriptions(route),
+    subscriptions: subscriptions.route_subscriptions(route),
     on_subject: fn(subject) { Some(StoreSubject(subject)) },
     on_broadcast: BroadcastReceived,
   )
 }
 
-// Adapt generated synchronous page loading into the public mount model. The
-// page and route come from generated code; admin access and the missing
-// broadcast subject are shell/runtime state owned by this mount.
+// Adapt app-owned page loading into the public mount model. The generated route
+// type and page union give this code stable vocabulary; admin access and the
+// missing broadcast subject are shell/runtime state owned by this mount.
 fn initial_model(
-  loaded loaded: pages.SyncPathLoad,
+  loaded loaded: SyncPathLoad,
   can_access_admin can_access_admin: Bool,
 ) -> Model {
   Model(
@@ -326,4 +355,46 @@ fn initial_model(
     sub_subject: None,
     can_access_admin:,
   )
+}
+
+// Route parsing and runtime packaging for live navigation. The generated pages
+// module decides which page module to load for each route; this mount adds the
+// broadcast subscription facts needed by server components.
+fn load_path(db db: Connection, raw_path raw_path: String) -> PathLoad {
+  let route = routes.parse_path(raw_path)
+  let query_params = parse_query_params(raw_path)
+  let #(page, effect) = pages.load(page_context: db, query_params:, route:)
+  PathLoad(
+    route:,
+    page:,
+    effect:,
+    subscriptions: subscriptions.route_subscriptions(route),
+  )
+}
+
+fn load_path_sync(
+  db db: Connection,
+  raw_path raw_path: String,
+) -> SyncPathLoad {
+  let route = routes.parse_path(raw_path)
+  let query_params = parse_query_params(raw_path)
+  SyncPathLoad(
+    route:,
+    page: pages.load_sync(page_context: db, query_params:, route:),
+  )
+}
+
+fn parse_query_params(raw_path: String) -> page_input.QueryParams {
+  let without_fragment = case string.split(raw_path, "#") {
+    [path, ..] -> path
+    [] -> raw_path
+  }
+  case string.split(without_fragment, "?") {
+    [_, query] ->
+      case uri.parse_query(query) {
+        Ok(values) -> page_input.QueryParams(values)
+        Error(Nil) -> page_input.empty_query_params()
+      }
+    _ -> page_input.empty_query_params()
+  }
 }

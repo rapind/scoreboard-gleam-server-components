@@ -5,21 +5,20 @@
 //// route_root: /
 ////
 //// This module is the generated bridge between route values and page modules.
-//// It owns the repetitive Lustre wiring: page unions, page messages, loading,
-//// update forwarding, rendering dispatch, and broadcast handoff.
+//// It owns the repetitive Lustre wiring: page unions, page messages, loading
+//// dispatch, update forwarding, and rendering dispatch.
 
+import generated/proute/public/page_input
 import generated/proute/public/routes
-import gleam/int
 import lustre/effect.{type Effect}
 import lustre/element
-import server/broadcast.{type Broadcast, type BroadcastSubscription}
+import server/page_context.{type PageContext}
 import server/public/pages/games as games_page
 import server/public/pages/games/id_ as game_detail_page
+import server/public/pages/not_found_ as not_found_page
 import server/public/pages/sign_in as sign_in_page
 import server/public/pages/standings as standings_page
 import server/public/pages/teams/slug_ as team_page
-import server/ui
-import sqlight.{type Connection}
 
 /// Page models generated from the public page tree.
 ///
@@ -32,7 +31,7 @@ pub type Page {
   SignInPage(model: sign_in_page.Model)
   StandingsPage(model: standings_page.Model)
   TeamPage(model: team_page.Model)
-  NotFoundPage
+  NotFoundPage(model: not_found_page.Model)
 }
 
 /// Page messages generated from the public page tree.
@@ -45,114 +44,101 @@ pub type Message {
   SignInPageMsg(msg: sign_in_page.Message)
   StandingsPageMsg(msg: standings_page.Message)
   TeamPageMsg(msg: team_page.Message)
+  NotFoundPageMsg(msg: not_found_page.Message)
 }
 
-/// Result of parsing a raw path and loading its page.
+/// Load the page for a route.
 ///
-/// Server-component mounts need these values together when the browser path
-/// changes: the parsed route for shell state, the page model for rendering, the
-/// page effect for asynchronous loading, and route-level subscriptions for the
-/// existing runtime subject.
-pub type PathLoad {
-  PathLoad(
-    route: routes.Route,
-    page: Page,
-    effect: Effect(Message),
-    subscriptions: List(BroadcastSubscription),
-  )
-}
-
-/// Parse a raw path and load the matching page.
-///
-/// This generated helper keeps the mount from repeating route-specific wiring
-/// during live navigation. The mount still owns the server-component subject
-/// because that belongs to the runtime, not to page discovery.
-pub fn load_path(db db: Connection, raw_path raw_path: String) -> PathLoad {
-  let route = routes.parse_path(raw_path)
-  let #(page, effect) = load(db:, route:, raw_path:)
-  PathLoad(route:, page:, effect:, subscriptions: route_subscriptions(route))
-}
-
-/// Result of parsing a raw path and synchronously loading its page.
-///
-/// Synchronous loading is useful for the first server-rendered document. It
-/// returns the parsed route with the page model so the mount shell and page stay
-/// in agreement.
-pub type SyncPathLoad {
-  SyncPathLoad(route: routes.Route, page: Page)
-}
-
-/// Parse a raw path and synchronously load the matching page.
-pub fn load_path_sync(
-  db db: Connection,
-  raw_path raw_path: String,
-) -> SyncPathLoad {
-  let route = routes.parse_path(raw_path)
-  SyncPathLoad(route:, page: load_sync(db:, route:, raw_path:))
-}
-
-// Load a page for live navigation after the route has already been parsed.
-// Pages that need asynchronous work return an effect already mapped into the
-// generated page message type.
-fn load(
-  db db: Connection,
+/// The mount supplies page context and structured query params. This generated
+/// function forwards those inputs with any route params into the matching page
+/// module's conventional `init` function, then wraps the returned model and
+/// effect.
+pub fn load(
+  page_context page_context: PageContext,
+  query_params query_params: page_input.QueryParams,
   route route: routes.Route,
-  raw_path raw_path: String,
 ) -> #(Page, Effect(Message)) {
   case route {
     routes.Home | routes.Games -> {
-      let #(page_model, effect) = games_page.init(db)
+      let #(page_model, effect) = games_page.init(page_context, query_params)
       #(GamesPage(page_model), effect.map(effect, GamesPageMsg))
     }
 
     routes.GamesId(id) -> {
-      let #(page_model, effect) = game_detail_page.init(db:, id:)
+      let route_params = page_input.GamesIdRouteParams(id:)
+      let #(page_model, effect) =
+        game_detail_page.init(page_context:, route_params:, query_params:)
       #(GameDetailPage(page_model), effect.map(effect, GameDetailPageMsg))
     }
 
     routes.SignIn -> {
-      let #(page_model, effect) = sign_in_page.init(db, raw_path)
+      let #(page_model, effect) =
+        sign_in_page.init(page_context:, query_params:)
       #(SignInPage(page_model), effect.map(effect, SignInPageMsg))
     }
 
     routes.Standings -> {
-      let #(page_model, effect) = standings_page.init(db)
+      let #(page_model, effect) =
+        standings_page.init(page_context, query_params)
       #(StandingsPage(page_model), effect.map(effect, StandingsPageMsg))
     }
 
     routes.TeamsSlug(slug) -> {
-      let #(page_model, effect) = team_page.init(db:, slug:)
+      let route_params = page_input.TeamsSlugRouteParams(slug:)
+      let #(page_model, effect) =
+        team_page.init(page_context:, route_params:, query_params:)
       #(TeamPage(page_model), effect.map(effect, TeamPageMsg))
     }
 
-    routes.NotFound -> #(NotFoundPage, effect.none())
+    routes.NotFound -> {
+      let #(page_model, effect) =
+        not_found_page.init(page_context, query_params)
+      #(NotFoundPage(page_model), effect.map(effect, NotFoundPageMsg))
+    }
   }
 }
 
-// Load a page synchronously after the route has already been parsed. SSR cannot
-// wait for Lustre effects, so each page contributes the best model it can build
-// synchronously.
-fn load_sync(
-  db db: Connection,
+/// Build the first page model for server rendering.
+///
+/// Server-rendered fallback documents cannot wait for Lustre effects, so pages
+/// expose synchronous initial models. The generated dispatcher still chooses the
+/// page from the route; each page decides what model is safe to render before
+/// asynchronous effects have run.
+pub fn load_sync(
+  page_context page_context: PageContext,
+  query_params query_params: page_input.QueryParams,
   route route: routes.Route,
-  raw_path raw_path: String,
 ) -> Page {
   case route {
-    routes.Home | routes.Games -> GamesPage(games_page.initial_model(db))
+    routes.Home | routes.Games ->
+      GamesPage(games_page.initial_model(page_context, query_params))
 
-    routes.GamesId(id) ->
-      GameDetailPage(game_detail_page.initial_model(db:, id:))
-
-    routes.SignIn -> {
-      let #(page_model, _effect) = sign_in_page.init(db, raw_path)
-      SignInPage(page_model)
+    routes.GamesId(id) -> {
+      let route_params = page_input.GamesIdRouteParams(id:)
+      GameDetailPage(game_detail_page.initial_model(
+        page_context:,
+        route_params:,
+        query_params:,
+      ))
     }
 
-    routes.Standings -> StandingsPage(standings_page.initial_model(db))
+    routes.SignIn ->
+      SignInPage(sign_in_page.initial_model(page_context:, query_params:))
 
-    routes.TeamsSlug(slug) -> TeamPage(team_page.initial_model(db:, slug:))
+    routes.Standings ->
+      StandingsPage(standings_page.initial_model(page_context, query_params))
 
-    routes.NotFound -> NotFoundPage
+    routes.TeamsSlug(slug) -> {
+      let route_params = page_input.TeamsSlugRouteParams(slug:)
+      TeamPage(team_page.initial_model(
+        page_context:,
+        route_params:,
+        query_params:,
+      ))
+    }
+
+    routes.NotFound ->
+      NotFoundPage(not_found_page.initial_model(page_context, query_params))
   }
 }
 
@@ -164,39 +150,45 @@ fn load_sync(
 pub fn update(
   page page: Page,
   message message: Message,
-) -> #(Page, Effect(Message), List(BroadcastSubscription)) {
+) -> #(Page, Effect(Message)) {
   case page, message {
     GamesPage(page_model), GamesPageMsg(inner) -> {
       let #(new_model, effect) = games_page.update(page_model, inner)
       let page = GamesPage(new_model)
-      #(page, effect.map(effect, GamesPageMsg), subscriptions(page))
+      #(page, effect.map(effect, GamesPageMsg))
     }
 
     GameDetailPage(page_model), GameDetailPageMsg(inner) -> {
       let #(new_model, effect) = game_detail_page.update(page_model, inner)
       let page = GameDetailPage(new_model)
-      #(page, effect.map(effect, GameDetailPageMsg), subscriptions(page))
+      #(page, effect.map(effect, GameDetailPageMsg))
     }
 
     SignInPage(page_model), SignInPageMsg(inner) -> {
       let #(new_model, effect) = sign_in_page.update(page_model, inner)
       let page = SignInPage(new_model)
-      #(page, effect.map(effect, SignInPageMsg), subscriptions(page))
+      #(page, effect.map(effect, SignInPageMsg))
     }
 
     StandingsPage(page_model), StandingsPageMsg(inner) -> {
       let #(new_model, effect) = standings_page.update(page_model, inner)
       let page = StandingsPage(new_model)
-      #(page, effect.map(effect, StandingsPageMsg), subscriptions(page))
+      #(page, effect.map(effect, StandingsPageMsg))
     }
 
     TeamPage(page_model), TeamPageMsg(inner) -> {
       let #(new_model, effect) = team_page.update(page_model, inner)
       let page = TeamPage(new_model)
-      #(page, effect.map(effect, TeamPageMsg), subscriptions(page))
+      #(page, effect.map(effect, TeamPageMsg))
     }
 
-    _, _ -> #(page, effect.none(), subscriptions(page))
+    NotFoundPage(page_model), NotFoundPageMsg(inner) -> {
+      let #(new_model, effect) = not_found_page.update(page_model, inner)
+      let page = NotFoundPage(new_model)
+      #(page, effect.map(effect, NotFoundPageMsg))
+    }
+
+    _, _ -> #(page, effect.none())
   }
 }
 
@@ -226,79 +218,8 @@ pub fn view(page: Page) -> element.Element(Message) {
       team_page.view(page_model)
       |> element.map(TeamPageMsg)
 
-    NotFoundPage -> ui.not_found_view()
-  }
-}
-
-/// Get subscriptions from a loaded page model.
-///
-/// This is more precise than route-level subscriptions once data has loaded,
-/// because a page can refine a dynamic route into domain-specific interests.
-pub fn subscriptions(page: Page) -> List(BroadcastSubscription) {
-  case page {
-    GamesPage(model) -> games_page.subscriptions(model)
-    GameDetailPage(model) -> game_detail_page.subscriptions(model)
-    StandingsPage(model) -> standings_page.subscriptions(model)
-    TeamPage(model) -> team_page.subscriptions(model)
-    _ -> []
-  }
-}
-
-/// Choose subscriptions from route facts before a page model is fully loaded.
-pub fn route_subscriptions(route: routes.Route) -> List(BroadcastSubscription) {
-  case route {
-    routes.Home | routes.Games | routes.Standings -> [broadcast.AllGames]
-    routes.GamesId(id) ->
-      case int.parse(id) {
-        Ok(game_id) -> [broadcast.ExactGame(id: game_id)]
-        Error(Nil) -> []
-      }
-    routes.TeamsSlug(slug) -> [broadcast.TeamSlug(slug: slug)]
-    routes.SignIn | routes.NotFound -> []
-  }
-}
-
-/// Apply a broadcast to the active page.
-///
-/// Pages that can patch themselves from the event do so. Pages with aggregate
-/// data return a reload effect so their derived state stays correct.
-pub fn handle_broadcast(
-  db db: Connection,
-  page page: Page,
-  broadcast broadcast: Broadcast,
-) -> #(Page, Effect(Message)) {
-  case page {
-    GamesPage(page_model) -> {
-      let #(new_model, _effect) =
-        games_page.handle_broadcast(page_model, broadcast)
-      #(GamesPage(new_model), effect.none())
-    }
-
-    GameDetailPage(page_model) -> {
-      let #(new_model, _effect) =
-        game_detail_page.handle_broadcast(page_model, broadcast)
-      #(GameDetailPage(new_model), effect.none())
-    }
-
-    StandingsPage(_page_model) -> {
-      let reload_effect =
-        standings_page.reload(db)
-        |> effect.map(fn(msg) { StandingsPageMsg(msg) })
-      #(StandingsPage(standings_page.Loading), reload_effect)
-    }
-
-    TeamPage(page_model) -> {
-      let #(new_model, _effect) =
-        team_page.handle_broadcast(page_model, broadcast)
-      let reload_effect = case page_model {
-        team_page.Loaded(team:, ..) ->
-          team_page.reload(db:, slug: team.slug)
-          |> effect.map(TeamPageMsg)
-        _ -> effect.none()
-      }
-      #(TeamPage(new_model), reload_effect)
-    }
-
-    _ -> #(page, effect.none())
+    NotFoundPage(page_model) ->
+      not_found_page.view(page_model)
+      |> element.map(NotFoundPageMsg)
   }
 }

@@ -2,24 +2,32 @@
 ////
 //// This mount starts after the HTTP layer has already checked the admin
 //// session. From this point on the module can focus on admin runtime wiring:
-//// generated routes parse the URL, generated page glue chooses the active page,
-//// page modules own page state, and this mount owns the shared admin shell plus
-//// broadcast fanout.
+//// generated routes parse the URL, generated page glue wraps page models and
+//// messages, page modules own page state, and this mount owns loading, the
+//// shared admin shell, broadcast subscriptions, mutations, and broadcast
+//// fanout.
 ////
 //// The admin tree is deliberately shaped like the public tree. `/admin` and
 //// `/admin/games` are distinct routes, but both render the score desk workflow.
 //// That teaches the route rule without hiding it behind a generated alias.
 
+import generated/proute/admin/page_input
 import generated/proute/admin/pages
 import generated/proute/admin/routes
 import gleam/option.{None}
+import gleam/string
+import gleam/uri
 import lustre
 import lustre/attribute
 import lustre/component
 import lustre/effect.{type Effect}
 import lustre/element
 import lustre/element/html
-import server/broadcast.{type Broadcast, type Registry}
+import server/admin/broadcasts
+import server/admin/subscriptions
+import server/broadcast.{
+  type Broadcast, type BroadcastSubscription, type Registry,
+}
 import server/runtime/server_component_broadcast
 import server/ui
 import sqlight
@@ -41,6 +49,15 @@ pub type Message {
   PathChanged(path: String)
   BroadcastReceived(broadcast: Broadcast)
   PageMsg(msg: pages.Message)
+}
+
+type PathLoad {
+  PathLoad(
+    route: routes.Route,
+    page: pages.Page,
+    effect: Effect(pages.Message),
+    subscriptions: List(BroadcastSubscription),
+  )
 }
 
 //
@@ -76,7 +93,7 @@ pub fn ssr_view(
   db db: sqlight.Connection,
   path path: String,
 ) -> element.Element(Message) {
-  pages.load_path(db:, raw_path: path)
+  load_path(db:, raw_path: path)
   |> initial_model
   |> view
 }
@@ -92,15 +109,15 @@ fn init(
   registry registry: Registry,
   initial_path initial_path: String,
 ) -> #(Model, Effect(Message)) {
-  let loaded = pages.load_path(db:, raw_path: initial_path)
+  let loaded = load_path(db:, raw_path: initial_path)
   let model = initial_model(loaded)
   let sub_effect =
     subscribe_effect(registry:, subscriptions: loaded.subscriptions)
   #(model, sub_effect)
 }
 
-// Handle the admin mount's live behavior: route changes, game broadcasts, and
-// score desk updates that may publish new broadcasts.
+// Handle the admin mount's runtime behavior: route changes, incoming game
+// broadcasts, and score desk updates that may publish new broadcasts.
 fn update(
   db db: sqlight.Connection,
   registry registry: Registry,
@@ -108,21 +125,35 @@ fn update(
   msg msg: Message,
 ) -> #(Model, Effect(Message)) {
   case msg {
-    PathChanged(path) -> #(
-      pages.load_path(db:, raw_path: path) |> initial_model,
-      effect.none(),
-    )
+    PathChanged(path) -> {
+      let loaded = load_path(db:, raw_path: path)
+      #(
+        initial_model(loaded),
+        effect.map(loaded.effect, fn(msg) { PageMsg(msg) }),
+      )
+    }
 
     BroadcastReceived(broadcast) -> {
       let #(page, page_effect) =
-        pages.handle_broadcast(page: model.current_page, broadcast:)
-      #(Model(..model, current_page: page), effect.map(page_effect, PageMsg))
+        subscriptions.handle_broadcast(page: model.current_page, broadcast:)
+      #(
+        Model(..model, current_page: page),
+        effect.map(page_effect, fn(msg) { PageMsg(msg) }),
+      )
     }
 
     PageMsg(inner) -> {
       let #(page, page_effect) =
-        pages.update(db:, registry:, page: model.current_page, message: inner)
-      #(Model(..model, current_page: page), effect.map(page_effect, PageMsg))
+        pages.update(page_context: db, page: model.current_page, message: inner)
+      broadcasts.publish_if_mutation(
+        registry:,
+        page: model.current_page,
+        msg: inner,
+      )
+      #(
+        Model(..model, current_page: page),
+        effect.map(page_effect, fn(msg) { PageMsg(msg) }),
+      )
     }
   }
 }
@@ -188,14 +219,14 @@ fn view(model: Model) -> element.Element(Message) {
 }
 
 //
-// Broadcast
+// Subscriptions
 //
 
 // Subscribe score desk routes to all game updates. The not-found route does not
 // display live game state, so it does not need a listener.
 fn subscribe_effect(
   registry registry: Registry,
-  subscriptions subscriptions: List(broadcast.BroadcastSubscription),
+  subscriptions subscriptions: List(BroadcastSubscription),
 ) -> Effect(Message) {
   server_component_broadcast.subscribe_effect(
     registry:,
@@ -209,8 +240,37 @@ fn subscribe_effect(
 // Route Loading
 //
 
-// Adapt generated page loading into the admin mount model. The generated module
-// owns route parsing and page selection; this mount owns the shell model.
-fn initial_model(loaded: pages.PathLoad) -> Model {
+// Adapt app-owned page loading into the admin mount model. The generated route
+// type and page union give this code stable vocabulary; this mount owns loading
+// and the shell model.
+fn initial_model(loaded: PathLoad) -> Model {
   Model(current_page: loaded.page, current_route: loaded.route)
+}
+
+fn load_path(db db: sqlight.Connection, raw_path raw_path: String) -> PathLoad {
+  let route = routes.parse_path(raw_path)
+  let query_params = parse_query_params(raw_path)
+  let #(_loading_page, page_effect) =
+    pages.load(page_context: db, query_params:, route:)
+  PathLoad(
+    route:,
+    page: pages.load_sync(page_context: db, query_params:, route:),
+    effect: page_effect,
+    subscriptions: subscriptions.route_subscriptions(route),
+  )
+}
+
+fn parse_query_params(raw_path: String) -> page_input.QueryParams {
+  let without_fragment = case string.split(raw_path, "#") {
+    [path, ..] -> path
+    [] -> raw_path
+  }
+  case string.split(without_fragment, "?") {
+    [_, query] ->
+      case uri.parse_query(query) {
+        Ok(values) -> page_input.QueryParams(values)
+        Error(Nil) -> page_input.empty_query_params()
+      }
+    _ -> page_input.empty_query_params()
+  }
 }

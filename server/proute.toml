@@ -1,5 +1,6 @@
 [proute]
 pages_root = "src/server"
+page_context_type = "server/page_context.PageContext"
 
 [[proute.mounts]]
 name = "public"
