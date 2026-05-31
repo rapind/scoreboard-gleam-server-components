@@ -41,6 +41,10 @@ pub fn unknown_path_returns_not_found_test() -> Nil {
   should.equal(public.parse_path("/unknown"), NotFound)
 }
 
+pub fn not_found_path_parses_as_not_found_test() -> Nil {
+  should.equal(public.parse_path("/not_found"), NotFound)
+}
+
 pub fn too_many_segments_returns_not_found_test() -> Nil {
   should.equal(public.parse_path("/games/42/extra"), NotFound)
 }
@@ -77,6 +81,7 @@ pub fn route_helpers_build_routes_test() -> Nil {
     TeamsSlug(slug: "toronto"),
   )
   should.equal(public.sign_in_route(), SignIn)
+  should.equal(public.not_found_route(), NotFound)
 }
 
 pub fn path_helpers_build_paths_test() -> Nil {
@@ -84,6 +89,7 @@ pub fn path_helpers_build_paths_test() -> Nil {
   should.equal(public.games_path(), "/games")
   should.equal(public.games_id_path(id: "42"), "/games/42")
   should.equal(public.sign_in_path(), "/sign_in")
+  should.equal(public.not_found_path(), "/not_found")
   should.equal(
     public.teams_slug_path(slug: "north/south"),
     "/teams/north%2Fsouth",
@@ -128,5 +134,9 @@ pub fn url_helpers_build_urls_test() -> Nil {
   should.equal(
     public.sign_in_url(origin: "https://scores.test/"),
     "https://scores.test/sign_in",
+  )
+  should.equal(
+    public.not_found_url(origin: "https://scores.test/"),
+    "https://scores.test/not_found",
   )
 }

@@ -1,8 +1,6 @@
 ---
 version: 2.0.0
 title: ssr admin not found
-file: ./test/ssr_snapshot_test.gleam
-test_name: ssr_admin_not_found_snapshot_test
 ---
 <div class="scoreboard-app admin-shell">
 <header class="topbar">
@@ -52,7 +50,7 @@ test_name: ssr_admin_not_found_snapshot_test
 <details>
 <summary>What this page exercises</summary>
 <ul>
-<li>Route: unmatched admin paths render the Not Found state inside the admin mount.</li>
+<li>Route: unmatched admin paths and /admin/not_found render the Not Found state inside the admin mount.</li>
 <li>Load: no admin data is queried for this state.</li>
 <li>Live updates: no broadcast subscription is needed for this state.</li>
 </ul>

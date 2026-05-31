@@ -1,3 +1,14 @@
+//// Public server-component mount.
+////
+//// A mount is the glue between generated routes and page modules. The generated
+//// route tells us which page should be active, each page module owns its own
+//// model and update logic, and this module owns everything shared by the public
+//// section: the shell, nav, path changes, and broadcast subscriptions.
+////
+//// This is intentionally thicker than a single page module. It is the place
+//// where readers can see how a server component keeps one long-lived runtime
+//// alive while the browser URL moves between pages.
+
 import generated/routes/public.{
   type Route, Games, GamesId, Home, NotFound, SignIn, Standings, TeamsSlug,
 }
@@ -17,6 +28,7 @@ import server/broadcast.{
 import server/public/pages/games as games_page
 import server/public/pages/games/id_ as game_detail_page
 import server/public/pages/home_ as home_page
+import server/public/pages/not_found_ as not_found_page
 import server/public/pages/sign_in as sign_in_page
 import server/public/pages/standings as standings_page
 import server/public/pages/teams/slug_ as team_page
@@ -26,6 +38,15 @@ import sqlight.{type Connection}
 type SubSubject =
   Option(process.Subject(Broadcast))
 
+/// State for the whole public mount.
+///
+/// `current_route` is kept even though `current_page` also tells us what is on
+/// screen. The route carries URL-level meaning, such as whether the games page
+/// came from `/` or `/games`, while the page model carries rendering state.
+///
+/// `sub_subject` is the process subject registered with the broadcast registry.
+/// Keeping it in the model lets path changes update subscriptions without
+/// tearing down the server component.
 pub type Model {
   Model(
     current_page: Page,
@@ -35,6 +56,10 @@ pub type Model {
   )
 }
 
+/// The page model currently owned by this mount.
+///
+/// Each variant wraps the model from a page module. The mount does not reach
+/// into those models; it only delegates messages and renders the selected page.
 pub type Page {
   GamesPage(model: games_page.Model)
   GameDetailPage(model: game_detail_page.Model)
@@ -44,6 +69,11 @@ pub type Page {
   NotFoundPage
 }
 
+/// Messages handled by the public mount.
+///
+/// `PathChanged` comes from the server component attribute watcher,
+/// `BroadcastReceived` comes from the registry subscription, and the `*PageMsg`
+/// variants are lifted from child page modules.
 pub type Message {
   PathChanged(path: String)
   BroadcastReceived(broadcast: Broadcast)
@@ -55,6 +85,15 @@ pub type Message {
   TeamPageMsg(msg: team_page.Message)
 }
 
+//
+// Entry Points
+//
+
+/// Build the public Lustre server-component app.
+///
+/// The `path` attribute on the custom element is the source of truth for which
+/// route to load. When client-side navigation changes that attribute, Lustre
+/// sends `PathChanged` back through this app.
 pub fn app(
   db db: Connection,
   registry registry: Registry,
@@ -72,6 +111,29 @@ pub fn app(
   )
 }
 
+/// Render the public shell synchronously for the HTTP fallback document.
+///
+/// WebSocket hydration starts from the same path, so SSR and live routing share
+/// the generated route parser and route loading rules. That keeps the first HTML
+/// response and the hydrated component from disagreeing about which page is
+/// active.
+pub fn ssr_view(
+  db db: Connection,
+  path path: String,
+  can_access_admin can_access_admin: Bool,
+) -> Element(Message) {
+  let route = public.parse_path(path)
+  load_route_sync(db:, route:, raw_path: path, can_access_admin:)
+  |> view
+}
+
+//
+// Component Lifecycle
+//
+
+// Initialize from the same path the HTTP layer wrote into the custom element.
+// We load synchronously first so the fallback HTML is meaningful, then register
+// route-level subscriptions for live updates.
 fn init(
   db db: Connection,
   registry registry: Registry,
@@ -85,6 +147,8 @@ fn init(
   #(model, sub_effect)
 }
 
+// Handle the three jobs a mount owns after startup: react to broadcasts, swap
+// pages when the URL changes, and delegate child messages to the active page.
 fn update(
   db db: Connection,
   registry registry: Registry,
@@ -113,7 +177,8 @@ fn update(
           raw_path: path,
           can_access_admin: model.can_access_admin,
         )
-      // Reuse the existing persistent subject; just update registry subscriptions.
+      // A path change should not create a second server component subscription.
+      // We reuse the stored subject and replace its broadcast interests.
       case model.sub_subject {
         Some(sub) ->
           broadcast.subscribe(
@@ -206,16 +271,13 @@ fn update(
   }
 }
 
-pub fn ssr_view(
-  db db: Connection,
-  path path: String,
-  can_access_admin can_access_admin: Bool,
-) -> Element(Message) {
-  let route = public.parse_path(path)
-  load_route_sync(db:, route:, raw_path: path, can_access_admin:)
-  |> view
-}
+//
+// Shell Rendering
+//
 
+// `/` and `/games` are different routes, but this app intentionally presents
+// them as the same games section. Keeping that rule here avoids pretending in
+// generated code that `Home` and `Games` are aliases.
 fn is_games_route(route: Route) -> Bool {
   case route {
     Home | Games | GamesId(_) -> True
@@ -223,6 +285,8 @@ fn is_games_route(route: Route) -> Bool {
   }
 }
 
+// Explain the current route in the demo UI. These notes are part of the example
+// app, so they call out the boundary each route is exercising.
 fn explainer(route: Route) -> Element(Message) {
   case route {
     Home ->
@@ -273,13 +337,18 @@ fn explainer(route: Route) -> Element(Message) {
       ])
     NotFound ->
       ui.page_explainer("What this page exercises", [
-        "Route: unmatched public paths render the Not Found state inside the public mount.",
+        "Route: unmatched public paths and "
+          <> not_found_page.path
+          <> " render the Not Found state inside the public mount.",
         "Load: no page-specific database query runs.",
         "Live updates: the mount does not keep a broadcast subscription for this state.",
       ])
   }
 }
 
+// Render the shared public shell first, then render whichever page model is
+// active. This is the same shape a larger app would use for shared navigation,
+// session affordances, and layout.
 fn view(model: Model) -> Element(Message) {
   html.div([attribute.class("scoreboard-app")], [
     html.header([attribute.class("topbar")], [
@@ -348,6 +417,9 @@ fn view(model: Model) -> Element(Message) {
 // Broadcast
 //
 
+// Ask a loaded page model what it wants to hear about. This is more precise than
+// route-level subscriptions once the page has finished loading, because a team
+// page can subscribe by team code after the slug has been resolved.
 fn page_subscriptions(page: Page) -> List(BroadcastSubscription) {
   case page {
     GamesPage(model) -> games_page.subscriptions(model)
@@ -358,6 +430,9 @@ fn page_subscriptions(page: Page) -> List(BroadcastSubscription) {
   }
 }
 
+// Apply a broadcast to the active page. Some pages can patch themselves from the
+// broadcast payload; pages with aggregate data reload from the database so their
+// derived state stays correct.
 fn handle_broadcast_for_page(
   db db: Connection,
   model model: Model,
@@ -397,6 +472,9 @@ fn handle_broadcast_for_page(
   }
 }
 
+// Choose useful subscriptions from the route before the page model has finished
+// loading. This prevents missed updates during the gap between route selection
+// and page-specific data loading.
 fn route_subscriptions(route: Route) -> List(BroadcastSubscription) {
   case route {
     Home | Games | Standings -> [broadcast.AllGames]
@@ -410,15 +488,17 @@ fn route_subscriptions(route: Route) -> List(BroadcastSubscription) {
   }
 }
 
+// Register one long-lived process subject with the broadcast registry. Later
+// navigations update what this subject subscribes to instead of opening a new
+// listener for every route.
 fn subscribe_effect(
   registry registry: Registry,
   route route: Route,
 ) -> Effect(Message) {
   let subscriptions = route_subscriptions(route)
   server_component.select(fn(dispatch, subject) {
-    // Use route facts for the first registration. Page models that start Loading do not
-    // know their precise subscription yet, and a later selector registration can arrive
-    // after the loaded-page registration.
+    // Route facts are available immediately. Some page models start in Loading,
+    // so they cannot yet express their final subscription shape.
     broadcast.subscribe(registry:, subject:, subscriptions:)
     dispatch(StoreSubject(subject))
     process.new_selector()
@@ -432,6 +512,8 @@ fn subscribe_effect(
 // Route loading
 //
 
+// Load a route during live navigation. Async pages return an effect that will
+// send their page message back through the mount once data is ready.
 fn load_route(
   db db: Connection,
   route route: Route,
@@ -516,6 +598,8 @@ fn load_route(
   }
 }
 
+// Load a route for SSR. The fallback document cannot wait for Lustre effects, so
+// each page exposes a synchronous initial model for server rendering.
 fn load_route_sync(
   db db: Connection,
   route route: Route,
