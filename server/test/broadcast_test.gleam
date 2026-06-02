@@ -8,6 +8,7 @@ import gleeunit/should
 import server/admin/mount as admin_mount
 import server/admin/pages/games as admin_page
 import server/broadcast
+import server/domain/game as game_domain
 import server/public/mount
 import server/public/pages/games
 import server/public/pages/games/id_
@@ -15,35 +16,25 @@ import server/public/pages/standings as standings_page
 import server/public/pages/teams/slug_ as team_page
 import support/test_db
 
-fn tor_mtl_game() -> broadcast.LiveGame {
-  broadcast.LiveGame(
+fn tor_mtl_game() -> game_domain.GameSnapshot {
+  game_domain.GameSnapshot(
     id: 42,
-    home_code: "TOR",
-    home_name: "Toronto Towers",
-    home_slug: "toronto-towers",
-    away_code: "MTL",
-    away_name: "Montreal Meteors",
-    away_slug: "montreal-meteors",
+    home: game_domain.Team("TOR", "Toronto Towers", "toronto-towers"),
+    away: game_domain.Team("MTL", "Montreal Meteors", "montreal-meteors"),
     home_score: 4,
     away_score: 2,
-    period: "3rd",
-    is_final: False,
+    status: game_domain.Live("3rd"),
   )
 }
 
-fn finalized_game() -> broadcast.LiveGame {
-  broadcast.LiveGame(
+fn finalized_game() -> game_domain.GameSnapshot {
+  game_domain.GameSnapshot(
     id: 42,
-    home_code: "TOR",
-    home_name: "Toronto Towers",
-    home_slug: "toronto-towers",
-    away_code: "MTL",
-    away_name: "Montreal Meteors",
-    away_slug: "montreal-meteors",
+    home: game_domain.Team("TOR", "Toronto Towers", "toronto-towers"),
+    away: game_domain.Team("MTL", "Montreal Meteors", "montreal-meteors"),
     home_score: 4,
     away_score: 2,
-    period: "Final",
-    is_final: True,
+    status: game_domain.Final,
   )
 }
 
@@ -355,18 +346,13 @@ pub fn team_page_broadcast_triggers_reload_through_mount_test() -> Nil {
 
   // GameUpdated for TOR-involving game that exists in test DB (id 1)
   let live =
-    broadcast.LiveGame(
+    game_domain.GameSnapshot(
       id: 1,
-      home_code: "TOR",
-      home_name: "Toronto Towers",
-      home_slug: "toronto-towers",
-      away_code: "MTL",
-      away_name: "Montreal Meteors",
-      away_slug: "montreal-meteors",
+      home: game_domain.Team("TOR", "Toronto Towers", "toronto-towers"),
+      away: game_domain.Team("MTL", "Montreal Meteors", "montreal-meteors"),
       home_score: 99,
       away_score: 1,
-      period: "Final",
-      is_final: True,
+      status: game_domain.Final,
     )
   let #(reloaded, _effect) =
     app.update(loaded, mount.BroadcastReceived(broadcast.GameUpdated(live)))
@@ -399,7 +385,7 @@ pub fn store_subject_subscribes_current_loaded_team_page_test() -> Nil {
   broadcast.publish(registry:, broadcast: broadcast.GameUpdated(tor_mtl_game()))
 
   case process.receive(from: subject, within: 1000) {
-    Ok(broadcast.GameUpdated(game)) -> should.equal(game.home_code, "TOR")
+    Ok(broadcast.GameUpdated(game)) -> should.equal(game.home.code, "TOR")
     _ -> panic as "expected current team page subscription"
   }
 }
@@ -420,7 +406,7 @@ pub fn store_subject_keeps_route_subscription_while_team_page_loads_test() -> Ni
 
   case process.receive(from: subject, within: 1000) {
     Ok(broadcast.GameUpdated(game)) ->
-      should.equal(game.home_slug, "toronto-towers")
+      should.equal(game.home.slug, "toronto-towers")
     _ ->
       panic as "expected loading team page route subscription to remain active"
   }

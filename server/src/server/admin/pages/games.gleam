@@ -19,7 +19,8 @@ import lustre/effect.{type Effect}
 import lustre/element.{type Element}
 import lustre/element/html
 import lustre/event
-import server/broadcast.{type Broadcast, type LiveGame, LiveGame}
+import server/broadcast.{type Broadcast}
+import server/domain/game as game_domain
 import server/page_context.{type PageContext}
 import server/ui
 import sqlight.{type Connection}
@@ -441,7 +442,7 @@ pub fn handle_broadcast(
           ..data,
           games: list.map(data.games, fn(g) {
             case g.id == live.id {
-              True -> live_to_admin_game(live)
+              True -> snapshot_to_admin_game(live)
               False -> g
             }
           }),
@@ -454,10 +455,10 @@ pub fn handle_broadcast(
   }
 }
 
-pub fn admin_game_to_live(
+pub fn admin_game_to_snapshot(
   game game: AdminGame,
   teams teams: List(TeamInfo),
-) -> LiveGame {
+) -> game_domain.GameSnapshot {
   let home_team = case list.find(teams, fn(t) { t.code == game.home_code }) {
     Ok(t) -> t
     _ ->
@@ -476,30 +477,25 @@ pub fn admin_game_to_live(
         slug: string.lowercase(game.away_code),
       )
   }
-  LiveGame(
+  game_domain.GameSnapshot(
     id: game.id,
-    home_code: game.home_code,
-    home_name: home_team.name,
-    home_slug: home_team.slug,
-    away_code: game.away_code,
-    away_name: away_team.name,
-    away_slug: away_team.slug,
+    home: game_domain.Team(game.home_code, home_team.name, home_team.slug),
+    away: game_domain.Team(game.away_code, away_team.name, away_team.slug),
     home_score: game.home_score,
     away_score: game.away_score,
-    period: game.period,
-    is_final: game.is_final,
+    status: game_domain.status(period: game.period, is_final: game.is_final),
   )
 }
 
-fn live_to_admin_game(live: LiveGame) -> AdminGame {
+fn snapshot_to_admin_game(live: game_domain.GameSnapshot) -> AdminGame {
   AdminGame(
     id: live.id,
-    home_code: live.home_code,
-    away_code: live.away_code,
+    home_code: live.home.code,
+    away_code: live.away.code,
     home_score: live.home_score,
     away_score: live.away_score,
-    period: live.period,
-    is_final: live.is_final,
+    period: game_domain.status_period(live.status),
+    is_final: game_domain.status_is_final(live.status),
   )
 }
 

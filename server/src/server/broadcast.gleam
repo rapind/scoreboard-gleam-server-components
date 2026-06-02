@@ -2,29 +2,14 @@ import gleam/erlang/process.{type Subject}
 import gleam/io
 import gleam/list
 import gleam/option.{type Option, None, Some}
+import server/domain/game as game_domain
 
 //
 // Types
 //
 
-pub type LiveGame {
-  LiveGame(
-    id: Int,
-    home_code: String,
-    home_name: String,
-    home_slug: String,
-    away_code: String,
-    away_name: String,
-    away_slug: String,
-    home_score: Int,
-    away_score: Int,
-    period: String,
-    is_final: Bool,
-  )
-}
-
 pub type Broadcast {
-  GameUpdated(game: LiveGame)
+  GameUpdated(game: game_domain.GameSnapshot)
 }
 
 pub type BroadcastSubscription {
@@ -41,13 +26,13 @@ pub type BroadcastSubscription {
 
 pub fn matches(
   subscription subscription: BroadcastSubscription,
-  game game: LiveGame,
+  game game: game_domain.GameSnapshot,
 ) -> Bool {
   case subscription {
     ExactGame(id:) -> game.id == id
-    TeamInvolved(code:) -> game.home_code == code || game.away_code == code
-    TeamSlug(slug:) -> game.home_slug == slug || game.away_slug == slug
-    FinalizedGames -> game.is_final
+    TeamInvolved(code:) -> game.home.code == code || game.away.code == code
+    TeamSlug(slug:) -> game.home.slug == slug || game.away.slug == slug
+    FinalizedGames -> game_domain.status_is_final(game.status)
     AllGames -> True
   }
 }
@@ -62,7 +47,7 @@ pub fn matches_broadcast(
 
 pub fn matches_any(
   subscriptions subscriptions: List(BroadcastSubscription),
-  game game: LiveGame,
+  game game: game_domain.GameSnapshot,
 ) -> Bool {
   list.any(subscriptions, fn(sub) { matches(subscription: sub, game:) })
 }

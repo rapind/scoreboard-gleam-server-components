@@ -16,9 +16,8 @@ import lustre/attribute
 import lustre/effect.{type Effect}
 import lustre/element.{type Element}
 import lustre/element/html
-import server/broadcast.{
-  type Broadcast, type BroadcastSubscription, type LiveGame, GameUpdated,
-}
+import server/broadcast.{type Broadcast, type BroadcastSubscription, GameUpdated}
+import server/domain/game as game_domain
 import server/page_context.{type PageContext}
 import server/ui
 
@@ -255,7 +254,7 @@ pub fn handle_broadcast(
 ) -> #(Model, Effect(Message)) {
   case model, message {
     Loaded(team, games), GameUpdated(live) ->
-      case live.home_code == team.code || live.away_code == team.code {
+      case live.home.code == team.code || live.away.code == team.code {
         True -> #(
           Loaded(team:, games: replace_team_game(games:, live:)),
           effect.none(),
@@ -268,7 +267,7 @@ pub fn handle_broadcast(
 
 fn replace_team_game(
   games games: List(TeamGame),
-  live live: LiveGame,
+  live live: game_domain.GameSnapshot,
 ) -> List(TeamGame) {
   list.map(games, fn(g) {
     case g.id == live.id {
@@ -278,17 +277,17 @@ fn replace_team_game(
   })
 }
 
-fn live_to_team_game(live: LiveGame) -> TeamGame {
+fn live_to_team_game(live: game_domain.GameSnapshot) -> TeamGame {
   TeamGame(
     id: live.id,
-    home_name: live.home_name,
-    home_slug: live.home_slug,
-    away_name: live.away_name,
-    away_slug: live.away_slug,
+    home_name: live.home.name,
+    home_slug: live.home.slug,
+    away_name: live.away.name,
+    away_slug: live.away.slug,
     home_score: live.home_score,
     away_score: live.away_score,
-    period: live.period,
-    is_final: live.is_final,
+    period: game_domain.status_period(live.status),
+    is_final: game_domain.status_is_final(live.status),
   )
 }
 

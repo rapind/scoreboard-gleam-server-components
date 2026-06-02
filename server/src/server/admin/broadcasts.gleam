@@ -11,7 +11,7 @@ import server/broadcast.{type Registry}
 /// Publish game updates after admin mutations.
 ///
 /// The old page model is passed in so we can translate admin game rows into the
-/// public `LiveGame` shape with team metadata. That translation is scoreboard
+/// public game snapshot shape with team metadata. That translation is scoreboard
 /// policy, so it stays out of generated page glue.
 pub fn publish_if_mutation(
   registry registry: Registry,
@@ -43,18 +43,16 @@ fn publish_games_mutation(
     games_page.ScoreUpdated(game) ->
       broadcast.publish(
         registry:,
-        broadcast: broadcast.GameUpdated(game: games_page.admin_game_to_live(
-          game:,
-          teams:,
-        )),
+        broadcast: broadcast.GameUpdated(
+          game: games_page.admin_game_to_snapshot(game:, teams:),
+        ),
       )
     games_page.GameFinalized(game) ->
       broadcast.publish(
         registry:,
-        broadcast: broadcast.GameUpdated(game: games_page.admin_game_to_live(
-          game:,
-          teams:,
-        )),
+        broadcast: broadcast.GameUpdated(
+          game: games_page.admin_game_to_snapshot(game:, teams:),
+        ),
       )
     _ -> Nil
   }

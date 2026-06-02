@@ -14,9 +14,8 @@ import lustre/attribute
 import lustre/effect.{type Effect}
 import lustre/element.{type Element}
 import lustre/element/html
-import server/broadcast.{
-  type Broadcast, type BroadcastSubscription, type LiveGame, GameUpdated,
-}
+import server/broadcast.{type Broadcast, type BroadcastSubscription, GameUpdated}
+import server/domain/game as game_domain
 import server/page_context.{type PageContext}
 import server/ui
 
@@ -194,19 +193,19 @@ pub fn handle_broadcast(
 }
 
 fn live_to_detail(
-  game: LiveGame,
+  game: game_domain.GameSnapshot,
   existing_summary: List(String),
 ) -> GameDetail {
   GameDetail(
     id: game.id,
-    home_name: game.home_name,
-    home_slug: game.home_slug,
-    away_name: game.away_name,
-    away_slug: game.away_slug,
+    home_name: game.home.name,
+    home_slug: game.home.slug,
+    away_name: game.away.name,
+    away_slug: game.away.slug,
     home_score: game.home_score,
     away_score: game.away_score,
-    period: game.period,
-    is_final: game.is_final,
+    period: game_domain.status_period(game.status),
+    is_final: game_domain.status_is_final(game.status),
     scoring_summary: existing_summary,
   )
 }
