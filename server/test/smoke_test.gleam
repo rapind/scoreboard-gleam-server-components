@@ -10,6 +10,7 @@ import server/admin/mount as admin_mount
 import server/admin/pages/games as admin_page
 import server/broadcast
 import server/context
+import server/domain/game as game_domain
 import sqlight
 import support/test_db
 
@@ -222,14 +223,13 @@ fn publish_admin_score_update(
       loaded,
       admin_mount.PageMsg(
         admin_pages.AdminGamesMsg(
-          admin_page.ScoreUpdated(admin_page.AdminGame(
+          admin_page.ScoreUpdated(game_domain.AdminGame(
             id: 1,
             home_code: "TOR",
             away_code: "MTL",
             home_score: 99,
             away_score: 0,
-            period: "Final",
-            is_final: True,
+            status: game_domain.Final,
           )),
         ),
       ),

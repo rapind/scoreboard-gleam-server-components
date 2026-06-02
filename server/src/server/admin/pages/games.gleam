@@ -21,6 +21,7 @@ import lustre/element/html
 import lustre/event
 import server/broadcast.{type Broadcast}
 import server/domain/game as game_domain
+import server/domain/team as team_domain
 import server/page_context.{type PageContext}
 import server/ui
 import sqlight.{type Connection}
@@ -45,36 +46,23 @@ pub type Model {
 
 pub type LoadedData {
   LoadedData(
-    games: List(AdminGame),
-    teams: List(TeamInfo),
+    games: List(game_domain.AdminGame),
+    teams: List(team_domain.TeamInfo),
     error: Option(String),
   )
 }
 
-pub type TeamInfo {
-  TeamInfo(code: String, name: String, slug: String)
-}
-
-pub type AdminGame {
-  AdminGame(
-    id: Int,
-    home_code: String,
-    away_code: String,
-    home_score: Int,
-    away_score: Int,
-    period: String,
-    is_final: Bool,
-  )
-}
-
 pub type Message {
-  GamesLoaded(games: List(AdminGame), teams: List(TeamInfo))
+  GamesLoaded(
+    games: List(game_domain.AdminGame),
+    teams: List(team_domain.TeamInfo),
+  )
   GamesFailed
   ScoreSubmitted(game_id: Int, home_score: Int, away_score: Int, period: String)
-  ScoreUpdated(game: AdminGame)
+  ScoreUpdated(game: game_domain.AdminGame)
   ScoreUpdateFailed(game_id: Int, reason: String)
   FinalSubmitted(game_id: Int)
-  GameFinalized(game: AdminGame)
+  GameFinalized(game: game_domain.AdminGame)
   FinalizeFailed(game_id: Int, reason: String)
   DismissError
 }
@@ -188,7 +176,7 @@ pub fn view(model: Model) -> Element(Message) {
   }
 }
 
-fn render_game_card(game: AdminGame) -> Element(Message) {
+fn render_game_card(game: game_domain.AdminGame) -> Element(Message) {
   html.article([attribute.class("game-card")], [
     html.div([attribute.class("admin-score-row")], [
       html.strong([], [html.text(game.away_code)]),
@@ -264,7 +252,7 @@ fn render_game_card(game: AdminGame) -> Element(Message) {
     ]),
     html.div([attribute.class("score-line admin-status-row")], [
       admin_badge(game),
-      case game.is_final {
+      case game_domain.status_is_final(game.status) {
         True -> html.span([], [])
         False ->
           html.button(
@@ -279,17 +267,14 @@ fn render_game_card(game: AdminGame) -> Element(Message) {
   ])
 }
 
-fn admin_badge(game: AdminGame) -> Element(Message) {
-  case game.is_final {
-    True -> html.span([attribute.class("badge final")], [html.text("Final")])
-    False ->
-      case game.period {
-        "" -> html.span([attribute.class("badge")], [html.text("Scheduled")])
-        _ ->
-          html.span([attribute.class("badge live")], [
-            html.text(game.period),
-          ])
-      }
+fn admin_badge(game: game_domain.AdminGame) -> Element(Message) {
+  case game.status {
+    game_domain.Final ->
+      html.span([attribute.class("badge final")], [html.text("Final")])
+    game_domain.Scheduled ->
+      html.span([attribute.class("badge")], [html.text("Scheduled")])
+    game_domain.Live(period) ->
+      html.span([attribute.class("badge live")], [html.text(period)])
   }
 }
 
@@ -299,19 +284,18 @@ fn admin_badge(game: AdminGame) -> Element(Message) {
 
 pub fn list_admin_games_data(
   db db: Connection,
-) -> Result(List(AdminGame), Nil) {
+) -> Result(List(game_domain.AdminGame), Nil) {
   case games_sql.list_admin_games(db) {
     Ok(rows) ->
       Ok(
         list.map(rows, fn(r) {
-          AdminGame(
+          game_domain.AdminGame(
             id: r.id,
             home_code: r.home_code,
             away_code: r.away_code,
             home_score: r.home_score,
             away_score: r.away_score,
-            period: r.period,
-            is_final: r.final != 0,
+            status: game_domain.status_from_database(r.period, r.final),
           )
         }),
       )
@@ -322,12 +306,18 @@ pub fn list_admin_games_data(
   }
 }
 
-pub fn list_teams_data(db: Connection) -> Result(List(TeamInfo), Nil) {
+pub fn list_teams_data(
+  db: Connection,
+) -> Result(List(team_domain.TeamInfo), Nil) {
   case teams_sql.list_teams(db:) {
     Ok(rows) ->
       Ok(
         list.map(rows, fn(r) {
-          TeamInfo(code: option.unwrap(r.code, ""), name: r.name, slug: r.slug)
+          team_domain.TeamInfo(
+            code: option.unwrap(r.code, ""),
+            name: r.name,
+            slug: r.slug,
+          )
         }),
       )
     Error(e) -> {
@@ -343,19 +333,18 @@ pub fn update_score_data(
   home_score home_score: Int,
   away_score away_score: Int,
   period period: String,
-) -> Result(AdminGame, MutationError) {
+) -> Result(game_domain.AdminGame, MutationError) {
   case
     games_sql.update_game_score(db, home_score, away_score, period, game_id)
   {
     Ok([row]) ->
-      Ok(AdminGame(
+      Ok(game_domain.AdminGame(
         id: row.id,
         home_code: row.home_code,
         away_code: row.away_code,
         home_score: row.home_score,
         away_score: row.away_score,
-        period: row.period,
-        is_final: row.final != 0,
+        status: game_domain.status_from_database(row.period, row.final),
       ))
     Ok([]) -> Error(GameNotFound)
     Ok(_) -> Error(DbError(reason: "Unexpected result"))
@@ -366,17 +355,16 @@ pub fn update_score_data(
 pub fn mark_final_data(
   db db: Connection,
   game_id game_id: Int,
-) -> Result(AdminGame, MutationError) {
+) -> Result(game_domain.AdminGame, MutationError) {
   case games_sql.update_game_final(db, game_id) {
     Ok([row]) ->
-      Ok(AdminGame(
+      Ok(game_domain.AdminGame(
         id: row.id,
         home_code: row.home_code,
         away_code: row.away_code,
         home_score: row.home_score,
         away_score: row.away_score,
-        period: row.period,
-        is_final: row.final != 0,
+        status: game_domain.status_from_database(row.period, row.final),
       ))
     Ok([]) -> Error(GameNotFound)
     Ok(_) -> Error(DbError(reason: "Unexpected result"))
@@ -456,13 +444,13 @@ pub fn handle_broadcast(
 }
 
 pub fn admin_game_to_snapshot(
-  game game: AdminGame,
-  teams teams: List(TeamInfo),
+  game game: game_domain.AdminGame,
+  teams teams: List(team_domain.TeamInfo),
 ) -> game_domain.GameSnapshot {
   let home_team = case list.find(teams, fn(t) { t.code == game.home_code }) {
     Ok(t) -> t
     _ ->
-      TeamInfo(
+      team_domain.TeamInfo(
         code: game.home_code,
         name: game.home_code,
         slug: string.lowercase(game.home_code),
@@ -471,7 +459,7 @@ pub fn admin_game_to_snapshot(
   let away_team = case list.find(teams, fn(t) { t.code == game.away_code }) {
     Ok(t) -> t
     _ ->
-      TeamInfo(
+      team_domain.TeamInfo(
         code: game.away_code,
         name: game.away_code,
         slug: string.lowercase(game.away_code),
@@ -483,19 +471,20 @@ pub fn admin_game_to_snapshot(
     away: game_domain.Team(game.away_code, away_team.name, away_team.slug),
     home_score: game.home_score,
     away_score: game.away_score,
-    status: game_domain.status(period: game.period, is_final: game.is_final),
+    status: game.status,
   )
 }
 
-fn snapshot_to_admin_game(live: game_domain.GameSnapshot) -> AdminGame {
-  AdminGame(
+fn snapshot_to_admin_game(
+  live: game_domain.GameSnapshot,
+) -> game_domain.AdminGame {
+  game_domain.AdminGame(
     id: live.id,
     home_code: live.home.code,
     away_code: live.away.code,
     home_score: live.home_score,
     away_score: live.away_score,
-    period: game_domain.status_period(live.status),
-    is_final: game_domain.status_is_final(live.status),
+    status: live.status,
   )
 }
 
@@ -511,7 +500,7 @@ fn set_error(model: Model, reason: String) -> #(Model, Effect(Message)) {
 
 fn replace_and_clear_edit(
   model: Model,
-  game: AdminGame,
+  game: game_domain.AdminGame,
 ) -> #(Model, Effect(Message)) {
   case model {
     Loaded(data) -> #(

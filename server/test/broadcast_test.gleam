@@ -236,14 +236,13 @@ pub fn admin_mount_publishes_after_score_updated_test() -> Nil {
       loaded,
       admin_mount.PageMsg(
         admin_pages.AdminGamesMsg(
-          admin_page.ScoreUpdated(admin_page.AdminGame(
+          admin_page.ScoreUpdated(game_domain.AdminGame(
             id: 1,
             home_code: "TOR",
             away_code: "MTL",
             home_score: 5,
             away_score: 2,
-            period: "3rd",
-            is_final: False,
+            status: game_domain.Live("3rd"),
           )),
         ),
       ),

@@ -9,6 +9,7 @@ import lustre/element
 import server/admin/mount as admin_mount
 import server/admin/pages/games as admin_page
 import server/broadcast
+import server/domain/game as game_domain
 import support/test_db
 
 pub fn admin_games_loads_seeded_data_test() -> Nil {
@@ -62,7 +63,7 @@ pub fn score_update_persists_to_db_test() -> Nil {
 
   should.equal(updated.home_score, 5)
   should.equal(updated.away_score, 2)
-  should.equal(updated.period, "Final")
+  should.equal(game_domain.status_period(updated.status), "Final")
 
   // Verify in DB
   let assert Ok(rows) = games_sql.get_game(db, 1)
@@ -77,8 +78,7 @@ pub fn mark_final_persists_to_db_test() -> Nil {
 
   // Use the production mutation helper
   let assert Ok(updated) = admin_page.mark_final_data(db:, game_id: 1)
-  should.equal(updated.is_final, True)
-  should.equal(updated.period, "Final")
+  should.equal(updated.status, game_domain.Final)
 
   // Verify in DB
   let assert Ok(rows) = games_sql.get_game(db, 1)
@@ -120,14 +120,13 @@ pub fn update_after_failed_state_is_noop_test() -> Nil {
     admin_page.update(
       db,
       failed,
-      admin_page.ScoreUpdated(admin_page.AdminGame(
+      admin_page.ScoreUpdated(game_domain.AdminGame(
         id: 1,
         home_code: "TOR",
         away_code: "MTL",
         home_score: 5,
         away_score: 2,
-        period: "4th",
-        is_final: False,
+        status: game_domain.Live("4th"),
       )),
     )
   case after {
@@ -163,9 +162,9 @@ pub fn admin_mount_render_includes_score_desk_test() -> Nil {
 //
 
 fn find_game(
-  games: List(admin_page.AdminGame),
+  games: List(game_domain.AdminGame),
   id: Int,
-) -> admin_page.AdminGame {
+) -> game_domain.AdminGame {
   case list.find(games, fn(g) { g.id == id }) {
     Ok(game) -> game
     _ -> panic as "game not found"
