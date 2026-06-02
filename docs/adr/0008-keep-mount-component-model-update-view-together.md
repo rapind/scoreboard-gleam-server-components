@@ -4,6 +4,10 @@ Each Mount is implemented as a server-side Lustre component module that owns the
 
 Server pages expose a conventional set of plain functions such as `init`, `update`, `view`, `subscriptions`, and `handle_broadcast`. This is a naming convention, not a page framework or behavior type.
 
-Each Server page owns its own message type. Mount component messages wrap page messages for the active page, so page-level domain types stay local without splitting the Mount into multiple server components.
+Each Server page owns its own `Model` and `Message` type. Mount component messages wrap page messages for the active page, so page-local TEA state stays local without splitting the Mount into multiple server components.
 
-Server pages also own their page-shaped data types. The baseline does not define shared domain types; similar display records can stay local to the pages that render them.
+Shared scoreboard data lives in root Server domain modules under `server/src/server/domain`. Those modules own canonical data such as team identity, game status, public game summaries, game details, game snapshots, admin game rows, team details, and standings rows.
+
+Page modules may still define local types for loading state, not-found state, form state, inline errors, and view-specific state. They should not define duplicate scoreboard domain records when a root Server domain type already names the same data.
+
+This app does not introduce `ToServer` or `ToClient`. Browser events still become server-component page messages, and server outcomes still update the server-side component model. Root Server domain modules are shared app language, not a browser-to-server wire protocol.

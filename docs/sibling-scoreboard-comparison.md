@@ -163,7 +163,7 @@ keeps the focus on code a developer authors and reviews.
 | Public page authoring | One server page module owns model, data load, update, view, subscriptions, and broadcast handling | Page behavior is split across server handler, shared view/init requests, client model/handlers, shared domain/API types, and mount shell wiring | SC is easier to follow locally |
 | Admin mutations | Browser event becomes a server-component message; server update validates, writes DB, updates model, and broadcasts | Client sends ToServer command; server handler writes DB and sends ToClient result; client handles saved/error/live-update messages | SC is ergonomically cleaner |
 | SSR/hydration | Added separate synchronous initial models plus declarative-shadow fallback | Initial data flows through the same ToClient events used by hydration | Sibling is conceptually cleaner here |
-| Protocol contracts | Mostly implicit in Lustre server-component messages and page models | Explicit ToServer/ToClient/domain contracts | Sibling has more ceremony but clearer boundaries |
+| Protocol contracts | Explicit root Server domain and broadcast contracts, with page-local server-component messages | Explicit ToServer/ToClient/domain contracts | Sibling has clearer browser/server boundaries; SC now has clearer server-side domain language |
 | Navigation shell | Public/admin mount modules manually map route, page model, message wrapping, subscriptions, and views | Client shell manually maps route, initial load commands, ToClient dispatch, and views | Both have shell ceremony |
 | Testing | Shadow DOM and runtime mount make browser assertions and SSR snapshots more awkward | Hydrated normal DOM is easier to inspect, but protocol and generated-runtime tests are heavier | Mixed, with SC paying a Shadow DOM tax |
 
@@ -181,10 +181,11 @@ paying a framework tax before the page does anything interesting.
 
 The sibling app's ceremony is not wasted, though. The explicit ToServer,
 ToClient, and shared domain contracts are what enable true hydration, compact ETF
-payloads, and client-side rendering from data. The server-component app hides
-that protocol work, but the hidden cost shows up in runtime behavior: initial
-VDOM mount frames, larger navigation patches, pseudo-hydration glue, and Shadow
-DOM testing friction.
+payloads, and client-side rendering from data. The server-component app keeps
+root Server domain and broadcast contracts for authoring clarity, but it does not
+define a browser/server message protocol. Its hidden protocol cost still shows up
+in runtime behavior: initial VDOM mount frames, larger navigation patches,
+pseudo-hydration glue, and Shadow DOM testing friction.
 
 Current ergonomics read: server components win the local authoring experience,
 especially for admin-style features. The sibling app wins architectural
