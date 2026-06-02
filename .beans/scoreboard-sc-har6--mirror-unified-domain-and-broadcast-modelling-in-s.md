@@ -1,14 +1,14 @@
 ---
 # scoreboard-sc-har6
 title: Mirror unified domain and broadcast modelling in server components
-status: todo
+status: completed
 type: epic
 priority: normal
 tags:
     - architecture
     - server-components
 created_at: 2026-06-02T18:01:21Z
-updated_at: 2026-06-02T18:01:21Z
+updated_at: 2026-06-02T18:43:52Z
 ---
 
 ## What to build
@@ -24,11 +24,15 @@ The target shape is:
 
 ## Acceptance criteria
 
-- [ ] Child beans cover ADR updates, root domain modelling, broadcast alignment, public page migration, admin page migration, and verification cleanup.
-- [ ] The plan keeps `ToServer` and `ToClient` out of this server-component example.
-- [ ] The plan keeps page-local `Model` and `Message` types in page modules.
-- [ ] The plan includes guard searches and normal Gleam validation.
+- [x] Child beans cover ADR updates, root domain modelling, broadcast alignment, public page migration, admin page migration, and verification cleanup.
+- [x] The plan keeps `ToServer` and `ToClient` out of this server-component example.
+- [x] The plan keeps page-local `Model` and `Message` types in page modules.
+- [x] The plan includes guard searches and normal Gleam validation.
 
 ## Blocked by
 
 None - can start immediately.
+
+## Summary of Changes
+
+Completed the ADR, domain, broadcast, public page, admin page, and cleanup child beans for the server-component domain modelling refactor. The server-component app now mirrors the unified app's domain language while keeping server-component page messages and avoiding a fake wire protocol.

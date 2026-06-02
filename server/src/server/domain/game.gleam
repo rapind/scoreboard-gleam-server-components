@@ -59,16 +59,15 @@ pub type AdminGame {
   )
 }
 
-pub fn status(period period: String, is_final is_final: Bool) -> GameStatus {
-  case is_final, period {
+pub fn status_from_database(
+  period period: String,
+  final final: Int,
+) -> GameStatus {
+  case final == 1, period {
     True, _ -> Final
     False, "" -> Scheduled
     False, _ -> Live(period)
   }
-}
-
-pub fn status_from_database(period: String, final: Int) -> GameStatus {
-  status(period: period, is_final: final != 0)
 }
 
 pub fn status_period(status: GameStatus) -> String {
@@ -84,15 +83,4 @@ pub fn status_is_final(status: GameStatus) -> Bool {
     Final -> True
     _ -> False
   }
-}
-
-pub fn summary_to_snapshot(summary: PublicGameSummary) -> GameSnapshot {
-  GameSnapshot(
-    id: summary.id,
-    home: summary.home,
-    away: summary.away,
-    home_score: summary.home_score,
-    away_score: summary.away_score,
-    status: summary.status,
-  )
 }
