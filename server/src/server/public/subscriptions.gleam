@@ -90,7 +90,7 @@ pub fn handle_broadcast(
       let #(new_model, _effect) =
         team_page.handle_broadcast(page_model, broadcast)
       let reload_effect = case page_model {
-        team_page.Loaded(team:, ..) ->
+        team_page.Loaded(team:) ->
           team_page.reload(page_context: db, slug: team.slug)
           |> effect.map(pages.TeamsSlugMsg)
         _ -> effect.none()

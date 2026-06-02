@@ -130,16 +130,13 @@ pub fn matches_any_returns_false_when_none_match_test() -> Nil {
 
 pub fn games_list_broadcast_replaces_updated_games_test() -> Nil {
   let old =
-    games.GameSummary(
+    game_domain.PublicGameSummary(
       id: 42,
-      home_name: "Toronto Towers",
-      home_slug: "toronto-towers",
-      away_name: "Montreal Meteors",
-      away_slug: "montreal-meteors",
+      home: game_domain.Team("TOR", "Toronto Towers", "toronto-towers"),
+      away: game_domain.Team("MTL", "Montreal Meteors", "montreal-meteors"),
       home_score: 1,
       away_score: 0,
-      period: "1st",
-      is_final: False,
+      status: game_domain.Live("1st"),
     )
   let loaded = games.Loaded(games: [old])
   let #(model, _) =
@@ -156,16 +153,13 @@ pub fn games_list_broadcast_replaces_updated_games_test() -> Nil {
 
 pub fn game_detail_broadcast_replaces_matching_game_test() -> Nil {
   let detail =
-    id_.GameDetail(
+    game_domain.GameDetail(
       id: 42,
-      home_name: "Toronto Towers",
-      home_slug: "toronto-towers",
-      away_name: "Montreal Meteors",
-      away_slug: "montreal-meteors",
+      home: game_domain.Team("TOR", "Toronto Towers", "toronto-towers"),
+      away: game_domain.Team("MTL", "Montreal Meteors", "montreal-meteors"),
       home_score: 1,
       away_score: 0,
-      period: "1st",
-      is_final: False,
+      status: game_domain.Live("1st"),
       scoring_summary: [],
     )
   let loaded = id_.Loaded(game: detail)
@@ -179,16 +173,13 @@ pub fn game_detail_broadcast_replaces_matching_game_test() -> Nil {
 
 pub fn game_detail_broadcast_ignores_non_matching_game_test() -> Nil {
   let detail =
-    id_.GameDetail(
+    game_domain.GameDetail(
       id: 99,
-      home_name: "Vancouver Voyagers",
-      home_slug: "vancouver-voyagers",
-      away_name: "NY Comets",
-      away_slug: "new-york-comets",
+      home: game_domain.Team("VAN", "Vancouver Voyagers", "vancouver-voyagers"),
+      away: game_domain.Team("NY", "NY Comets", "new-york-comets"),
       home_score: 0,
       away_score: 0,
-      period: "Scheduled",
-      is_final: False,
+      status: game_domain.Scheduled,
       scoring_summary: [],
     )
   let loaded = id_.Loaded(game: detail)
@@ -335,13 +326,11 @@ pub fn team_page_broadcast_triggers_reload_through_mount_test() -> Nil {
   let app = mount.app(db, registry, can_access_admin: False)
 
   let #(model, _) = app.init("/teams/toronto-towers")
-  let assert Ok(#(team, games)) = team_page.load_team_data(db, "toronto-towers")
+  let assert Ok(team) = team_page.load_team_data(db, "toronto-towers")
   let #(loaded, _) =
     app.update(
       model,
-      mount.PageMsg(
-        public_pages.TeamsSlugMsg(team_page.LoadedTeam(team:, games:)),
-      ),
+      mount.PageMsg(public_pages.TeamsSlugMsg(team_page.LoadedTeam(team:))),
     )
 
   // GameUpdated for TOR-involving game that exists in test DB (id 1)
@@ -371,13 +360,11 @@ pub fn store_subject_subscribes_current_loaded_team_page_test() -> Nil {
   let app = mount.app(db, registry, can_access_admin: False)
 
   let #(model, _) = app.init("/teams/toronto-towers")
-  let assert Ok(#(team, games)) = team_page.load_team_data(db, "toronto-towers")
+  let assert Ok(team) = team_page.load_team_data(db, "toronto-towers")
   let #(loaded, _) =
     app.update(
       model,
-      mount.PageMsg(
-        public_pages.TeamsSlugMsg(team_page.LoadedTeam(team:, games:)),
-      ),
+      mount.PageMsg(public_pages.TeamsSlugMsg(team_page.LoadedTeam(team:))),
     )
   let subject = process.new_subject()
   let #(_, _) = app.update(loaded, mount.StoreSubject(subject))

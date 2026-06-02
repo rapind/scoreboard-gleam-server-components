@@ -17,29 +17,18 @@ import lustre/effect.{type Effect}
 import lustre/element.{type Element}
 import lustre/element/html
 import server/broadcast.{type BroadcastSubscription, AllGames}
+import server/domain/standing as standing_domain
 import server/page_context.{type PageContext}
 import server/ui
 
 pub type Model {
   Loading
-  Loaded(rows: List(StandingRow))
+  Loaded(rows: List(standing_domain.StandingRow))
   Failed
 }
 
-pub type StandingRow {
-  StandingRow(
-    team_code: String,
-    team_name: String,
-    team_slug: String,
-    wins: Int,
-    losses: Int,
-    points_for: Int,
-    points_against: Int,
-  )
-}
-
 pub type Message {
-  LoadedStandings(rows: List(StandingRow))
+  LoadedStandings(rows: List(standing_domain.StandingRow))
   LoadFailed
 }
 
@@ -64,7 +53,7 @@ pub fn initial_model(
 
 pub fn load_standings_data(
   page_context: PageContext,
-) -> Result(List(StandingRow), Nil) {
+) -> Result(List(standing_domain.StandingRow), Nil) {
   case standings_sql.list_standings(page_context) {
     Ok(rows) -> Ok(list.map(rows, row_to_standing))
     Error(e) -> {
@@ -129,10 +118,10 @@ pub fn view(model: Model) -> Element(Message) {
   }
 }
 
-fn render_row(row: StandingRow) -> Element(Message) {
+fn render_row(row: standing_domain.StandingRow) -> Element(Message) {
   html.tr([], [
     html.td([], [
-      html.a([attribute.href("/teams/" <> row.team_slug)], [
+      html.a([attribute.href("/teams/" <> row.slug)], [
         html.strong([], [html.text(row.team_code)]),
         html.text(" " <> row.team_name),
       ]),
@@ -161,11 +150,13 @@ fn load_standings(page_context: PageContext) -> Effect(Message) {
   })
 }
 
-fn row_to_standing(row: standings_sql.ListStandingsRow) -> StandingRow {
-  StandingRow(
+fn row_to_standing(
+  row: standings_sql.ListStandingsRow,
+) -> standing_domain.StandingRow {
+  standing_domain.StandingRow(
     team_code: option.unwrap(row.team_code, ""),
     team_name: row.team_name,
-    team_slug: row.slug,
+    slug: row.slug,
     wins: row.wins,
     losses: row.losses,
     points_for: row.points_for,

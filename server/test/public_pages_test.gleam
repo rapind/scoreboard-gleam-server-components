@@ -86,10 +86,9 @@ pub fn team_detail_loads_seeded_data_test() -> Nil {
 
   let #(model, _effect) =
     team_page.init(page_context: db, route_params:, query_params:)
-  let assert Ok(#(team, games)) =
+  let assert Ok(team) =
     team_page.load_team_data(page_context: db, slug: "toronto-towers")
-  let #(loaded, _) =
-    team_page.update(model, team_page.LoadedTeam(team:, games:))
+  let #(loaded, _) = team_page.update(model, team_page.LoadedTeam(team:))
   let rendered = inspect(team_page.view(loaded))
   should.equal(string.contains(rendered, "Toronto Towers"), True)
 }

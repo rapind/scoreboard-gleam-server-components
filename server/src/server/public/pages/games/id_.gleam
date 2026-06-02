@@ -21,7 +21,7 @@ import server/ui
 
 pub type Model {
   Loading
-  Loaded(game: GameDetail)
+  Loaded(game: game_domain.GameDetail)
   NotFound
   Failed
 }
@@ -31,23 +31,8 @@ pub type LoadError {
   DatabaseError
 }
 
-pub type GameDetail {
-  GameDetail(
-    id: Int,
-    home_name: String,
-    home_slug: String,
-    away_name: String,
-    away_slug: String,
-    home_score: Int,
-    away_score: Int,
-    period: String,
-    is_final: Bool,
-    scoring_summary: List(String),
-  )
-}
-
 pub type Message {
-  LoadedGame(game: GameDetail)
+  LoadedGame(game: game_domain.GameDetail)
   GameNotFound
   LoadFailed
 }
@@ -93,7 +78,7 @@ pub fn initial_model(
 pub fn load_game_data(
   page_context page_context: PageContext,
   id id: Int,
-) -> Result(GameDetail, LoadError) {
+) -> Result(game_domain.GameDetail, LoadError) {
   case games_sql.get_game(page_context, id) {
     Ok([row, ..]) -> Ok(row_to_detail(row))
     Ok([]) -> Error(RowNotFound)
@@ -138,22 +123,25 @@ pub fn view(model: Model) -> Element(Message) {
           html.div([], [
             html.div([attribute.class("game-card")], [
               html.div([attribute.class("team-row")], [
-                html.a([attribute.href("/teams/" <> game.away_slug)], [
-                  html.strong([], [html.text(game.away_name)]),
+                html.a([attribute.href("/teams/" <> game.away.slug)], [
+                  html.strong([], [html.text(game.away.name)]),
                 ]),
                 html.span([attribute.class("score")], [
                   html.text(int.to_string(game.away_score)),
                 ]),
               ]),
               html.div([attribute.class("team-row")], [
-                html.a([attribute.href("/teams/" <> game.home_slug)], [
-                  html.strong([], [html.text(game.home_name)]),
+                html.a([attribute.href("/teams/" <> game.home.slug)], [
+                  html.strong([], [html.text(game.home.name)]),
                 ]),
                 html.span([attribute.class("score")], [
                   html.text(int.to_string(game.home_score)),
                 ]),
               ]),
-              ui.status_badge(game.period, game.is_final),
+              ui.status_badge(
+                game_domain.status_period(game.status),
+                game_domain.status_is_final(game.status),
+              ),
             ]),
             html.h2([], [html.text("Scoring summary")]),
             html.ul(
@@ -195,17 +183,14 @@ pub fn handle_broadcast(
 fn live_to_detail(
   game: game_domain.GameSnapshot,
   existing_summary: List(String),
-) -> GameDetail {
-  GameDetail(
+) -> game_domain.GameDetail {
+  game_domain.GameDetail(
     id: game.id,
-    home_name: game.home.name,
-    home_slug: game.home.slug,
-    away_name: game.away.name,
-    away_slug: game.away.slug,
+    home: game.home,
+    away: game.away,
     home_score: game.home_score,
     away_score: game.away_score,
-    period: game_domain.status_period(game.status),
-    is_final: game_domain.status_is_final(game.status),
+    status: game.status,
     scoring_summary: existing_summary,
   )
 }
@@ -220,17 +205,14 @@ fn load_game(page_context: PageContext, id: Int) -> Effect(Message) {
   })
 }
 
-fn row_to_detail(row: games_sql.GetGameRow) -> GameDetail {
-  GameDetail(
+fn row_to_detail(row: games_sql.GetGameRow) -> game_domain.GameDetail {
+  game_domain.GameDetail(
     id: row.id,
-    home_name: row.home_name,
-    home_slug: row.home_slug,
-    away_name: row.away_name,
-    away_slug: row.away_slug,
+    home: game_domain.Team(row.home_code, row.home_name, row.home_slug),
+    away: game_domain.Team(row.away_code, row.away_name, row.away_slug),
     home_score: row.home_score,
     away_score: row.away_score,
-    period: row.period,
-    is_final: row.final != 0,
+    status: game_domain.status_from_database(row.period, row.final),
     scoring_summary: [],
   )
 }

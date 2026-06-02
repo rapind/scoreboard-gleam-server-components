@@ -18,26 +18,15 @@ import lustre/element.{type Element}
 import lustre/element/html
 import server/broadcast.{type Broadcast, type BroadcastSubscription, GameUpdated}
 import server/domain/game as game_domain
+import server/domain/team as team_domain
 import server/page_context.{type PageContext}
 import server/ui
 
 pub type Model {
   Loading
-  Loaded(team: TeamDetail, games: List(TeamGame))
+  Loaded(team: team_domain.TeamDetail)
   NotFound
   Failed
-}
-
-pub type TeamDetail {
-  TeamDetail(
-    code: String,
-    name: String,
-    slug: String,
-    wins: Int,
-    losses: Int,
-    points_for: Int,
-    points_against: Int,
-  )
 }
 
 pub type LoadError {
@@ -45,22 +34,8 @@ pub type LoadError {
   DatabaseError
 }
 
-pub type TeamGame {
-  TeamGame(
-    id: Int,
-    home_name: String,
-    home_slug: String,
-    away_name: String,
-    away_slug: String,
-    home_score: Int,
-    away_score: Int,
-    period: String,
-    is_final: Bool,
-  )
-}
-
 pub type Message {
-  LoadedTeam(team: TeamDetail, games: List(TeamGame))
+  LoadedTeam(team: team_domain.TeamDetail)
   TeamNotFound
   LoadFailed
 }
@@ -83,7 +58,7 @@ pub fn initial_model(
 ) -> Model {
   let page_input.TeamsSlugRouteParams(slug:) = route_params
   case load_team_data(page_context:, slug:) {
-    Ok(#(team, games)) -> Loaded(team:, games:)
+    Ok(team) -> Loaded(team:)
     Error(RowNotFound) -> NotFound
     Error(DatabaseError) -> Failed
   }
@@ -99,7 +74,7 @@ pub fn reload(
 ) -> Effect(Message) {
   effect.from(fn(dispatch) {
     case load_team_data(page_context:, slug:) {
-      Ok(#(team, games)) -> dispatch(LoadedTeam(team:, games:))
+      Ok(team) -> dispatch(LoadedTeam(team:))
       Error(RowNotFound) -> dispatch(TeamNotFound)
       Error(DatabaseError) -> dispatch(LoadFailed)
     }
@@ -110,22 +85,22 @@ pub fn reload(
 pub fn load_team_data(
   page_context page_context: PageContext,
   slug slug: String,
-) -> Result(#(TeamDetail, List(TeamGame)), LoadError) {
+) -> Result(team_domain.TeamDetail, LoadError) {
   case teams_sql.get_team_by_slug(page_context, slug) {
     Ok([row, ..]) -> {
       let code = option.unwrap(row.code, "")
-      let team =
-        TeamDetail(
-          code:,
-          name: row.name,
-          slug: row.slug,
-          wins: row.wins,
-          losses: row.losses,
-          points_for: row.points_for,
-          points_against: row.points_against,
-        )
       case games_sql.list_public_games(page_context, code) {
-        Ok(rows) -> Ok(#(team, list.map(rows, row_to_team_game)))
+        Ok(rows) ->
+          Ok(team_domain.TeamDetail(
+            code:,
+            name: row.name,
+            slug: row.slug,
+            wins: row.wins,
+            losses: row.losses,
+            points_for: row.points_for,
+            points_against: row.points_against,
+            recent_games: list.map(rows, row_to_team_game),
+          ))
         Error(e) -> {
           io.println_error(
             "Failed to load games for team: " <> string.inspect(e),
@@ -144,7 +119,7 @@ pub fn load_team_data(
 
 pub fn update(_model: Model, msg: Message) -> #(Model, Effect(Message)) {
   case msg {
-    LoadedTeam(team, games) -> #(Loaded(team:, games:), effect.none())
+    LoadedTeam(team) -> #(Loaded(team:), effect.none())
     TeamNotFound -> #(NotFound, effect.none())
     LoadFailed -> #(Failed, effect.none())
   }
@@ -167,11 +142,11 @@ pub fn view(model: Model) -> Element(Message) {
           html.p([attribute.class("muted")], [html.text("Failed to load team.")]),
         ]),
       ])
-    Loaded(team, games) -> render_team(team, games)
+    Loaded(team) -> render_team(team)
   }
 }
 
-fn render_team(team: TeamDetail, games: List(TeamGame)) -> Element(Message) {
+fn render_team(team: team_domain.TeamDetail) -> Element(Message) {
   html.main([], [
     html.section([attribute.class("panel")], [
       ui.section_head(team.name, ""),
@@ -202,38 +177,41 @@ fn render_team(team: TeamDetail, games: List(TeamGame)) -> Element(Message) {
     ]),
     html.section([attribute.class("panel")], [
       ui.section_head("Recent games", ""),
-      case games {
+      case team.recent_games {
         [] -> html.p([attribute.class("muted")], [html.text("No games yet.")])
         _ ->
           html.div(
             [attribute.class("game-grid")],
-            list.map(games, render_team_game),
+            list.map(team.recent_games, render_team_game),
           )
       },
     ]),
   ])
 }
 
-fn render_team_game(game: TeamGame) -> Element(Message) {
+fn render_team_game(game: game_domain.PublicGameSummary) -> Element(Message) {
   html.article([attribute.class("game-card")], [
     html.div([attribute.class("team-row")], [
-      html.a([attribute.href("/teams/" <> game.away_slug)], [
-        html.strong([], [html.text(game.away_name)]),
+      html.a([attribute.href("/teams/" <> game.away.slug)], [
+        html.strong([], [html.text(game.away.name)]),
       ]),
       html.span([attribute.class("score")], [
         html.text(int.to_string(game.away_score)),
       ]),
     ]),
     html.div([attribute.class("team-row")], [
-      html.a([attribute.href("/teams/" <> game.home_slug)], [
-        html.strong([], [html.text(game.home_name)]),
+      html.a([attribute.href("/teams/" <> game.home.slug)], [
+        html.strong([], [html.text(game.home.name)]),
       ]),
       html.span([attribute.class("score")], [
         html.text(int.to_string(game.home_score)),
       ]),
     ]),
     html.div([attribute.class("score-line")], [
-      ui.status_badge(game.period, game.is_final),
+      ui.status_badge(
+        game_domain.status_period(game.status),
+        game_domain.status_is_final(game.status),
+      ),
       html.a([attribute.href("/games/" <> int.to_string(game.id))], [
         html.text("Details"),
       ]),
@@ -243,7 +221,7 @@ fn render_team_game(game: TeamGame) -> Element(Message) {
 
 pub fn subscriptions(model: Model) -> List(BroadcastSubscription) {
   case model {
-    Loaded(team:, ..) -> [broadcast.TeamInvolved(code: team.code)]
+    Loaded(team:) -> [broadcast.TeamInvolved(code: team.code)]
     _ -> []
   }
 }
@@ -253,10 +231,15 @@ pub fn handle_broadcast(
   message message: Broadcast,
 ) -> #(Model, Effect(Message)) {
   case model, message {
-    Loaded(team, games), GameUpdated(live) ->
+    Loaded(team), GameUpdated(live) ->
       case live.home.code == team.code || live.away.code == team.code {
         True -> #(
-          Loaded(team:, games: replace_team_game(games:, live:)),
+          Loaded(
+            team: team_domain.TeamDetail(
+              ..team,
+              recent_games: replace_team_game(games: team.recent_games, live:),
+            ),
+          ),
           effect.none(),
         )
         False -> #(model, effect.none())
@@ -266,9 +249,9 @@ pub fn handle_broadcast(
 }
 
 fn replace_team_game(
-  games games: List(TeamGame),
+  games games: List(game_domain.PublicGameSummary),
   live live: game_domain.GameSnapshot,
-) -> List(TeamGame) {
+) -> List(game_domain.PublicGameSummary) {
   list.map(games, fn(g) {
     case g.id == live.id {
       True -> live_to_team_game(live)
@@ -277,30 +260,28 @@ fn replace_team_game(
   })
 }
 
-fn live_to_team_game(live: game_domain.GameSnapshot) -> TeamGame {
-  TeamGame(
+fn live_to_team_game(
+  live: game_domain.GameSnapshot,
+) -> game_domain.PublicGameSummary {
+  game_domain.PublicGameSummary(
     id: live.id,
-    home_name: live.home.name,
-    home_slug: live.home.slug,
-    away_name: live.away.name,
-    away_slug: live.away.slug,
+    home: live.home,
+    away: live.away,
     home_score: live.home_score,
     away_score: live.away_score,
-    period: game_domain.status_period(live.status),
-    is_final: game_domain.status_is_final(live.status),
+    status: live.status,
   )
 }
 
-fn row_to_team_game(row: games_sql.ListPublicGamesRow) -> TeamGame {
-  TeamGame(
+fn row_to_team_game(
+  row: games_sql.ListPublicGamesRow,
+) -> game_domain.PublicGameSummary {
+  game_domain.PublicGameSummary(
     id: row.id,
-    home_name: row.home_name,
-    home_slug: row.home_slug,
-    away_name: row.away_name,
-    away_slug: row.away_slug,
+    home: game_domain.Team(row.home_code, row.home_name, row.home_slug),
+    away: game_domain.Team(row.away_code, row.away_name, row.away_slug),
     home_score: row.home_score,
     away_score: row.away_score,
-    period: row.period,
-    is_final: row.final != 0,
+    status: game_domain.status_from_database(row.period, row.final),
   )
 }
