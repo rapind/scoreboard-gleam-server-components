@@ -61,6 +61,7 @@ pub type Message {
   PathChanged(path: String)
   BroadcastReceived(broadcast: Broadcast)
   StoreSubject(subject: process.Subject(Broadcast))
+  RuntimeClosed
   PageMsg(msg: pages.Message)
 }
 
@@ -172,6 +173,15 @@ fn update(
         subscriptions: subscriptions.subscriptions(model.current_page),
       )
       #(Model(..model, sub_subject: Some(subject)), effect.none())
+    }
+
+    RuntimeClosed -> {
+      broadcast.replace_subscriptions(
+        registry:,
+        subject: model.sub_subject,
+        subscriptions: [],
+      )
+      #(Model(..model, sub_subject: None), effect.none())
     }
 
     PathChanged(path) -> {

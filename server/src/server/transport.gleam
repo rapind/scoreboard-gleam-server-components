@@ -30,6 +30,7 @@ type WsState(message) {
 pub fn ws_handler(
   initial_path initial_path: String,
   app app: lustre.App(String, model, message),
+  on_close on_close: message,
 ) -> fn(request.Request(mist.Connection)) -> Response(mist.ResponseData) {
   fn(req) {
     case lustre.start_server_component(app, with: initial_path) {
@@ -40,7 +41,7 @@ pub fn ws_handler(
             request: req,
             handler: handle_message,
             on_init: fn(_conn) { init_runtime(runtime_subject:) },
-            on_close: fn(state) { cleanup_runtime(state) },
+            on_close: fn(state) { cleanup_runtime(state, on_close) },
           )
         ensure_upgraded(resp, runtime_subject)
       }
@@ -68,7 +69,8 @@ fn ensure_upgraded(
   }
 }
 
-fn cleanup_runtime(state: WsState(message)) -> Nil {
+fn cleanup_runtime(state: WsState(message), on_close: message) -> Nil {
+  process.send(state.runtime_subject, lustre.dispatch(on_close))
   process.send(
     state.runtime_subject,
     server_component.deregister_subject(state.client_subject),

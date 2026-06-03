@@ -179,6 +179,7 @@ fn ws_public(
       server_context.registry,
       can_access_admin: check_admin_session(req, server_context) |> result.is_ok,
     ),
+    public_mount.RuntimeClosed,
   )(req)
 }
 
@@ -967,10 +968,15 @@ fn ws_admin(
   }
 
   case check_admin_session(req, server_context) {
-    Ok(_) ->
+    Ok(user_id) ->
       transport.ws_handler(
         path,
-        admin_mount.app(server_context.db, server_context.registry),
+        admin_mount.authorized_app(
+          server_context.db,
+          server_context.registry,
+          authorize: fn() { auth.verify_admin(db: server_context.db, user_id:) },
+        ),
+        admin_mount.RuntimeClosed,
       )(req)
     Error(Nil) ->
       response.new(403)

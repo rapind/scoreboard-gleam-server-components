@@ -14,7 +14,8 @@
 import generated/proute/admin/page_input
 import generated/proute/admin/pages
 import generated/proute/admin/routes
-import gleam/option.{None}
+import gleam/erlang/process
+import gleam/option.{type Option, None, Some}
 import gleam/string
 import gleam/uri
 import lustre
@@ -38,7 +39,11 @@ import sqlight
 /// active, which matters for explanations, active nav, and routes like
 /// `AdminHome | AdminGames` that share one workflow.
 pub type Model {
-  Model(current_page: pages.Page, current_route: routes.Route)
+  Model(
+    current_page: pages.Page,
+    current_route: routes.Route,
+    sub_subject: Option(process.Subject(Broadcast)),
+  )
 }
 
 /// Messages handled by the admin mount.
@@ -48,6 +53,8 @@ pub type Model {
 pub type Message {
   PathChanged(path: String)
   BroadcastReceived(broadcast: Broadcast)
+  StoreSubject(subject: process.Subject(Broadcast))
+  RuntimeClosed
   PageMsg(msg: pages.Message)
 }
 
@@ -72,9 +79,17 @@ pub fn app(
   db db: sqlight.Connection,
   registry registry: Registry,
 ) -> lustre.App(String, Model, Message) {
+  authorized_app(db:, registry:, authorize: fn() { True })
+}
+
+pub fn authorized_app(
+  db db: sqlight.Connection,
+  registry registry: Registry,
+  authorize authorize: fn() -> Bool,
+) -> lustre.App(String, Model, Message) {
   lustre.component(
     init: fn(p) { init(db:, registry:, initial_path: p) },
-    update: fn(model, msg) { update(db:, registry:, model:, msg:) },
+    update: fn(model, msg) { update(db:, registry:, authorize:, model:, msg:) },
     view: view,
     options: [
       component.on_attribute_change("path", fn(v) { Ok(PathChanged(v)) }),
@@ -121,6 +136,33 @@ fn init(
 fn update(
   db db: sqlight.Connection,
   registry registry: Registry,
+  authorize authorize: fn() -> Bool,
+  model model: Model,
+  msg msg: Message,
+) -> #(Model, Effect(Message)) {
+  case msg {
+    StoreSubject(subject) -> {
+      broadcast.replace_subscriptions(
+        registry:,
+        subject: Some(subject),
+        subscriptions: subscriptions.route_subscriptions(model.current_route),
+      )
+      #(Model(..model, sub_subject: Some(subject)), effect.none())
+    }
+
+    RuntimeClosed -> close_runtime(registry:, model:)
+
+    _ ->
+      case authorize() {
+        True -> update_authorized(db:, registry:, model:, msg:)
+        False -> close_runtime(registry:, model:)
+      }
+  }
+}
+
+fn update_authorized(
+  db db: sqlight.Connection,
+  registry registry: Registry,
   model model: Model,
   msg msg: Message,
 ) -> #(Model, Effect(Message)) {
@@ -129,8 +171,17 @@ fn update(
       // Admin navigation uses the same generated route and page glue as public
       // navigation. Authorization stays outside this mount.
       let loaded = load_path(db:, raw_path: path)
+      broadcast.replace_subscriptions(
+        registry:,
+        subject: model.sub_subject,
+        subscriptions: loaded.subscriptions,
+      )
       #(
-        initial_model(loaded),
+        Model(
+          current_page: loaded.page,
+          current_route: loaded.route,
+          sub_subject: model.sub_subject,
+        ),
         effect.map(loaded.effect, fn(msg) { PageMsg(msg) }),
       )
     }
@@ -161,7 +212,21 @@ fn update(
         effect.map(page_effect, fn(msg) { PageMsg(msg) }),
       )
     }
+
+    StoreSubject(_) | RuntimeClosed -> #(model, effect.none())
   }
+}
+
+fn close_runtime(
+  registry registry: Registry,
+  model model: Model,
+) -> #(Model, Effect(Message)) {
+  broadcast.replace_subscriptions(
+    registry:,
+    subject: model.sub_subject,
+    subscriptions: [],
+  )
+  #(Model(..model, sub_subject: None), effect.none())
 }
 
 //
@@ -237,7 +302,7 @@ fn subscribe_effect(
   server_component_broadcast.subscribe_effect(
     registry:,
     subscriptions:,
-    on_subject: fn(_subject) { None },
+    on_subject: fn(subject) { Some(StoreSubject(subject)) },
     on_broadcast: BroadcastReceived,
   )
 }
@@ -250,7 +315,11 @@ fn subscribe_effect(
 // type and page union give this code stable vocabulary; this mount owns loading
 // and the shell model.
 fn initial_model(loaded: PathLoad) -> Model {
-  Model(current_page: loaded.page, current_route: loaded.route)
+  Model(
+    current_page: loaded.page,
+    current_route: loaded.route,
+    sub_subject: None,
+  )
 }
 
 fn load_path(db db: sqlight.Connection, raw_path raw_path: String) -> PathLoad {

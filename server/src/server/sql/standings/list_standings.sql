@@ -13,13 +13,13 @@ SELECT
     ELSE 0
   END), 0) AS losses,
   COALESCE(SUM(CASE
-    WHEN games.home_code = teams.code THEN games.home_score
-    WHEN games.away_code = teams.code THEN games.away_score
+    WHEN games.final = 1 AND games.home_code = teams.code THEN games.home_score
+    WHEN games.final = 1 AND games.away_code = teams.code THEN games.away_score
     ELSE 0
   END), 0) AS points_for,
   COALESCE(SUM(CASE
-    WHEN games.home_code = teams.code THEN games.away_score
-    WHEN games.away_code = teams.code THEN games.home_score
+    WHEN games.final = 1 AND games.home_code = teams.code THEN games.away_score
+    WHEN games.final = 1 AND games.away_code = teams.code THEN games.home_score
     ELSE 0
   END), 0) AS points_against
 FROM teams

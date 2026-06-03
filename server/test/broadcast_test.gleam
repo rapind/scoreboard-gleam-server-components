@@ -221,6 +221,36 @@ pub fn admin_game_updated_publishes_through_registry_test() -> Nil {
   }
 }
 
+pub fn unsubscribe_removes_registry_subject_test() -> Nil {
+  let registry = broadcast.spawn_registry()
+  let subject = process.new_subject()
+  broadcast.subscribe(registry:, subject:, subscriptions: [broadcast.AllGames])
+  broadcast.unsubscribe(registry:, subject:)
+  broadcast.publish(registry:, broadcast: broadcast.GameUpdated(tor_mtl_game()))
+
+  case process.receive(from: subject, within: 100) {
+    Ok(_) -> panic as "expected no broadcast after unsubscribe"
+    Error(Nil) -> Nil
+  }
+}
+
+pub fn public_runtime_closed_unsubscribes_subject_test() -> Nil {
+  let assert Ok(db) = test_db.setup()
+  let registry = broadcast.spawn_registry()
+  let app = mount.app(db, registry, can_access_admin: False)
+
+  let #(model, _) = app.init("/games")
+  let subject = process.new_subject()
+  let #(with_subject, _) = app.update(model, mount.StoreSubject(subject))
+  let #(_, _) = app.update(with_subject, mount.RuntimeClosed)
+  broadcast.publish(registry:, broadcast: broadcast.GameUpdated(tor_mtl_game()))
+
+  case process.receive(from: subject, within: 100) {
+    Ok(_) -> panic as "expected public runtime to unsubscribe on close"
+    Error(Nil) -> Nil
+  }
+}
+
 pub fn matches_broadcast_finalized_games_accepts_updated_final_test() -> Nil {
   should.equal(
     broadcast.matches_broadcast(
@@ -270,6 +300,61 @@ pub fn admin_mount_publishes_after_score_updated_test() -> Nil {
   case process.receive(from: subject, within: 1000) {
     Ok(broadcast.GameUpdated(game)) -> should.equal(game.home_score, 5)
     _ -> panic as "expected broadcast from admin mount"
+  }
+}
+
+pub fn admin_path_change_updates_broadcast_subscription_test() -> Nil {
+  let assert Ok(db) = test_db.setup()
+  let registry = broadcast.spawn_registry()
+  let app = admin_mount.app(db, registry)
+
+  let #(model, _) = app.init("/admin/not_found")
+  let subject = process.new_subject()
+  let #(with_subject, _) = app.update(model, admin_mount.StoreSubject(subject))
+  broadcast.publish(registry:, broadcast: broadcast.GameUpdated(tor_mtl_game()))
+  case process.receive(from: subject, within: 100) {
+    Ok(_) -> panic as "expected not-found route to stay unsubscribed"
+    Error(Nil) -> Nil
+  }
+
+  let #(_, _) =
+    app.update(with_subject, admin_mount.PathChanged("/admin/games"))
+  broadcast.publish(registry:, broadcast: broadcast.GameUpdated(tor_mtl_game()))
+  case process.receive(from: subject, within: 1000) {
+    Ok(broadcast.GameUpdated(game)) -> should.equal(game.home_code, "TOR")
+    _ -> panic as "expected admin games route subscription after path change"
+  }
+}
+
+pub fn unauthorized_admin_runtime_does_not_publish_mutation_test() -> Nil {
+  let assert Ok(db) = test_db.setup()
+  let registry = broadcast.spawn_registry()
+  let subject = process.new_subject()
+  broadcast.subscribe(registry:, subject:, subscriptions: [broadcast.AllGames])
+  let app = admin_mount.authorized_app(db, registry, authorize: fn() { False })
+
+  let #(model, _) = app.init("/admin/games")
+  let #(_, _) =
+    app.update(
+      model,
+      admin_mount.PageMsg(
+        admin_pages.AdminGamesMsg(
+          admin_page.ScoreUpdated(admin_page.AdminGame(
+            id: 1,
+            home_code: "TOR",
+            away_code: "MTL",
+            home_score: 5,
+            away_score: 2,
+            period: "3rd",
+            is_final: False,
+          )),
+        ),
+      ),
+    )
+
+  case process.receive(from: subject, within: 100) {
+    Ok(_) -> panic as "expected unauthorized runtime not to publish"
+    Error(Nil) -> Nil
   }
 }
 

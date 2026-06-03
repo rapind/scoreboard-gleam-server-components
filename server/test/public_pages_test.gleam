@@ -1,5 +1,6 @@
 import generated/proute/public/page_input
 import generated/proute/public/pages as public_pages
+import gleam/list
 import gleam/string
 import gleeunit/should
 import lustre/element
@@ -79,6 +80,17 @@ pub fn standings_loads_seeded_data_test() -> Nil {
   should.equal(string.contains(rendered, "Toronto Towers"), True)
 }
 
+pub fn standings_points_use_final_games_only_test() -> Nil {
+  let assert Ok(db) = test_db.setup()
+  let assert Ok(data) = standings_page.load_standings_data(db)
+  let assert Ok(toronto) = list.find(data, fn(row) { row.team_code == "TOR" })
+
+  should.equal(toronto.wins, 2)
+  should.equal(toronto.losses, 0)
+  should.equal(toronto.points_for, 11)
+  should.equal(toronto.points_against, 7)
+}
+
 pub fn team_detail_loads_seeded_data_test() -> Nil {
   let assert Ok(db) = test_db.setup()
   let query_params = page_input.empty_query_params()
@@ -92,6 +104,17 @@ pub fn team_detail_loads_seeded_data_test() -> Nil {
     team_page.update(model, team_page.LoadedTeam(team:, games:))
   let rendered = inspect(team_page.view(loaded))
   should.equal(string.contains(rendered, "Toronto Towers"), True)
+}
+
+pub fn team_detail_points_use_final_games_only_test() -> Nil {
+  let assert Ok(db) = test_db.setup()
+  let assert Ok(#(team, _games)) =
+    team_page.load_team_data(page_context: db, slug: "toronto-towers")
+
+  should.equal(team.wins, 2)
+  should.equal(team.losses, 0)
+  should.equal(team.points_for, 11)
+  should.equal(team.points_against, 7)
 }
 
 pub fn missing_team_is_not_found_test() -> Nil {

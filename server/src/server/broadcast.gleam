@@ -164,9 +164,20 @@ pub fn replace_subscriptions(
   subscriptions subscriptions: List(BroadcastSubscription),
 ) -> Nil {
   case subject {
-    Some(sub) -> subscribe(registry:, subject: sub, subscriptions:)
+    Some(sub) ->
+      case subscriptions {
+        [] -> unsubscribe(registry:, subject: sub)
+        _ -> subscribe(registry:, subject: sub, subscriptions:)
+      }
     None -> Nil
   }
+}
+
+pub fn unsubscribe(
+  registry registry: Registry,
+  subject subject: Subject(Broadcast),
+) -> Nil {
+  process.send(registry.message_subject, Unsubscribe(subject:))
 }
 
 pub fn publish(

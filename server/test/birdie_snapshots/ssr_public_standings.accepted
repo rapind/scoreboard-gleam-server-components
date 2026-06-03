@@ -80,16 +80,6 @@ test_name: ssr_public_standings_snapshot_test
 <tbody>
 <tr>
 <td>
-<a href="/teams/toronto-towers">
-<strong>TOR</strong> Toronto Towers</a>
-</td>
-<td>2</td>
-<td>0</td>
-<td>15</td>
-<td>9</td>
-</tr>
-<tr>
-<td>
 <a href="/teams/new-york-comets">
 <strong>NYC</strong> New York Comets</a>
 </td>
@@ -97,6 +87,16 @@ test_name: ssr_public_standings_snapshot_test
 <td>0</td>
 <td>11</td>
 <td>5</td>
+</tr>
+<tr>
+<td>
+<a href="/teams/toronto-towers">
+<strong>TOR</strong> Toronto Towers</a>
+</td>
+<td>2</td>
+<td>0</td>
+<td>11</td>
+<td>7</td>
 </tr>
 <tr>
 <td>
@@ -135,8 +135,8 @@ test_name: ssr_public_standings_snapshot_test
 </td>
 <td>0</td>
 <td>2</td>
-<td>7</td>
-<td>13</td>
+<td>5</td>
+<td>9</td>
 </tr>
 </tbody>
 </table>
