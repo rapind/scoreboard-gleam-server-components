@@ -20,7 +20,7 @@ simplifile = ">= 2.0.0 and < 3.0.0"
 proute = { path = "../../proute" }
 gleeunit = ">= 1.0.0 and < 2.0.0"
 glinter = ">= 2.19.0 and < 3.0.0"
-marmot = ">= 1.6.0 and < 2.0.0"
+marmot = "1.7.1"
 birdie = ">= 2.0.0 and < 3.0.0"
 
 [tools.glinter]
@@ -31,4 +31,4 @@ exclude = ["src/generated/sql/"]
 [tools.marmot]
 database = "db/scoreboard.db"
 sql_dir = "src/server/sql"
-output = "src/generated/sql"
+output = "src/generated/sql/server"
