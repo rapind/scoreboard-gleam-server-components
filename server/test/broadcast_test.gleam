@@ -459,7 +459,7 @@ pub fn team_page_broadcast_triggers_reload_through_mount_test() -> Nil {
   // Team page stays Loaded (game-card patch applied immediately)
   // A reload effect is also scheduled for aggregate stats
   case reloaded.current_page {
-    public_pages.TeamsSlugPage(team_page.Loaded(..)) -> Nil
+    public_pages.TeamsSlugPage(model: team_page.Loaded(..), ..) -> Nil
     _ -> panic as "expected TeamsSlugPage Loaded after broadcast"
   }
 }

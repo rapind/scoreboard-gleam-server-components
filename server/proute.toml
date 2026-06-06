@@ -1,10 +1,11 @@
 [proute]
 pages_root = "src/server"
-page_context_type = "server/page_context.PageContext"
 
 [[proute.mounts]]
 name = "public"
 route_root = "/"
+page_shared_state_type = "server/page_context.PageContext"
 
 [[proute.mounts]]
 name = "admin"
+page_shared_state_type = "server/page_context.PageContext"

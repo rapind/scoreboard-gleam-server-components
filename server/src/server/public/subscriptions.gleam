@@ -44,9 +44,11 @@ pub fn subscriptions(page: pages.Page) -> List(BroadcastSubscription) {
   case page {
     pages.HomePage(model) -> home_page.subscriptions(model)
     pages.GamesPage(model) -> games_page.subscriptions(model)
-    pages.GamesIdPage(model) -> game_detail_page.subscriptions(model)
+    pages.GamesIdPage(route_params: _, model:) ->
+      game_detail_page.subscriptions(model)
     pages.StandingsPage(model) -> standings_page.subscriptions(model)
-    pages.TeamsSlugPage(model) -> team_page.subscriptions(model)
+    pages.TeamsSlugPage(route_params: _, model:) ->
+      team_page.subscriptions(model)
     _ -> []
   }
 }
@@ -73,10 +75,10 @@ pub fn handle_broadcast(
       #(pages.GamesPage(new_model), effect.none())
     }
 
-    pages.GamesIdPage(page_model) -> {
+    pages.GamesIdPage(route_params:, model: page_model) -> {
       let #(new_model, _effect) =
         game_detail_page.handle_broadcast(page_model, broadcast)
-      #(pages.GamesIdPage(new_model), effect.none())
+      #(pages.GamesIdPage(route_params:, model: new_model), effect.none())
     }
 
     pages.StandingsPage(_page_model) -> {
@@ -86,7 +88,7 @@ pub fn handle_broadcast(
       #(pages.StandingsPage(standings_page.Loading), reload_effect)
     }
 
-    pages.TeamsSlugPage(page_model) -> {
+    pages.TeamsSlugPage(route_params:, model: page_model) -> {
       let #(new_model, _effect) =
         team_page.handle_broadcast(page_model, broadcast)
       let reload_effect = case page_model {
@@ -95,7 +97,7 @@ pub fn handle_broadcast(
           |> effect.map(pages.TeamsSlugMsg)
         _ -> effect.none()
       }
-      #(pages.TeamsSlugPage(new_model), reload_effect)
+      #(pages.TeamsSlugPage(route_params:, model: new_model), reload_effect)
     }
 
     _ -> #(page, effect.none())

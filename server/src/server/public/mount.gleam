@@ -383,7 +383,7 @@ fn initial_model(
 fn load_path(db db: Connection, raw_path raw_path: String) -> PathLoad {
   let route = routes.parse_path(raw_path)
   let query_params = parse_query_params(raw_path)
-  let #(page, effect) = pages.load(page_context: db, query_params:, route:)
+  let #(page, effect) = pages.load(page_shared_state: db, query_params:, route:)
   PathLoad(
     route:,
     page:,
@@ -400,7 +400,7 @@ fn load_path_sync(
   let query_params = parse_query_params(raw_path)
   SyncPathLoad(
     route:,
-    page: pages.load_sync(page_context: db, query_params:, route:),
+    page: pages.initial_page(page_shared_state: db, query_params:, route:),
   )
 }
 

@@ -201,7 +201,11 @@ fn update_authorized(
       // The page owns the mutation. After it returns, push-side broadcast policy
       // decides whether that page message should fan out to other mounts.
       let #(page, page_effect) =
-        pages.update(page_context: db, page: model.current_page, message: inner)
+        pages.update(
+          page_shared_state: db,
+          page: model.current_page,
+          message: inner,
+        )
       broadcasts.publish_if_mutation(
         registry:,
         page: model.current_page,
@@ -326,10 +330,10 @@ fn load_path(db db: sqlight.Connection, raw_path raw_path: String) -> PathLoad {
   let route = routes.parse_path(raw_path)
   let query_params = parse_query_params(raw_path)
   let #(_loading_page, page_effect) =
-    pages.load(page_context: db, query_params:, route:)
+    pages.load(page_shared_state: db, query_params:, route:)
   PathLoad(
     route:,
-    page: pages.load_sync(page_context: db, query_params:, route:),
+    page: pages.initial_page(page_shared_state: db, query_params:, route:),
     effect: page_effect,
     subscriptions: subscriptions.route_subscriptions(route),
   )
